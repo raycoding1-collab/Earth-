@@ -15,7 +15,7 @@ def prep():
     z=np.where(ds<8,np.minimum(z,zl-2.+ds*.25),np.maximum(z,zl+.3+np.clip(ds-8,0,30)*.05)); n=terr.normals(x,y,z); nz=n[...,2]; det=nm.fbm_a(X/60,Y/60,z/60,6); st=nm.fbm_a(X/600,Y/600,(z+.25*X+.1*Y)/21.,5)
     rock=np.array([.205,.185,.165])*(1+.42*st[...,None])*(1+.5*det[...,None]); scree=np.array([.27,.245,.215])*(1+.25*det[...,None]); a=np.clip((nz-.62)*6,0,1)[...,None]; col=rock*(1-a)+scree*a
     veg=np.clip((2330-z+det*160)/130,0,1)*np.clip((nz-.60)*6,0,1); col=col*(1-veg[...,None])+veg[...,None]*(np.array([.045,.055,.022])*(1+.6*det[...,None]))
-    snow=np.clip((z-2380+det*320)/420,0,1)*np.clip((nz-.56+det*.28)*5,0,1)*np.clip(nm.fbm_a(X/420,Y/420,X*0+5,4)*2.4+.55+(z-2800)/700,0,1); col=col*(1-snow[...,None])+snow[...,None]*np.array([.88,.90,.94]); terr.save(D+'/t',x,y,z,col,snow)
+    snow=np.clip((z-2380+det*320)/420,0,1)*np.clip((nz-.56+det*.28)*5,0,1)*np.clip(nm.fbm_a(X/420,Y/420,X*0+5,4)*2.4+.55+(z-2800)/700,0,1); snow=np.where(snow<.02,-.6,snow*.9); terr.save(D+'/t',x,y,z,col,snow)
     # forest: denser where the satellite shows dark green, none on water/cliffs
     r=np.random.RandomState(4); N=520000; a=np.radians(r.uniform(150,285,N)); q=np.where(r.rand(N)<.45,40+760*np.sqrt(r.rand(N)),40+4600*r.rand(N)**.75); px,py=c[0]+350+q*np.sin(a),c[1]+450+q*np.cos(a); zz=d.z(px,py); s=d.slope(px,py); u,v=d.uv(px,py); dd=nm.bicubic(dist[:,:,None],u,v)[:,0]; im=terr.img_at('moraine_s2.jpg',20000,px,py); lum=im.mean(1); den=nm.fbm_a(px/90,py/90,px*0+2,4)
     keep=(dd>16)&(s<1.0)&(zz<2290+den*170)&(lum<.055+.035*(den>0))&(den>-.42); 
@@ -26,9 +26,7 @@ def prep():
     skyio.make(D,SUN,2000.,1.1,E0); np.save(D+'/sh.npy',nd.gaussian_filter(d.shadow(nm.sun_dir(*SUN)),1.))
 def build(b,fr):
     import json, trees; J=json.load(open(D+'/sky.json')); b.set_fog(D+'/haze.exr',[(1/42e3,2500.,1900.)],(.7,1.,1.55)); b.world(D+'/world.exr'); b.sun(J['dir'],J['sun'])
-    def m(n):
-        a=n('ShaderNodeVertexColor',layer_name='Col'); P=n('ShaderNodeNewGeometry').outputs['Position']; h=n.noise(n.vm('MULTIPLY',P,(1,1,2.)),.08,9,.68); g=n.noise(P,.35,5,.7); inv=n.m('SUBTRACT',1.,a.outputs[1]); bp=n('ShaderNodeBump',{'Height':h,'Distance':n.m('MULTIPLY_ADD',inv,8.,1.5),'Strength':.8}); c=n.mix(1.,a.outputs[0],n.mix(inv,(1,1,1),n.ramp(g,[(.3,(.5,.5,.5)),(.5,(1,1,1)),(.72,(1.6,1.55,1.45))]),'MULTIPLY'),'MULTIPLY'); return b.bsdf(n,c,.85,bp.outputs[0],.2)
-    b.load_grid('T',D+'/t',b.mat('T',m)); T=np.load(D+'/trees.npy'); b.plants('F',[trees.conifer(i,19.,1.) for i in range(6)],T[:,:3],T[:,3],T[:,4],b.leafmat('leaf',.18)); zl=float(np.load(D+'/zl.npy'))
+    b.load_grid('T',D+'/t',b.mat('T',b.rocksnow(2.6,.55))); T=np.load(D+'/trees.npy'); b.plants('F',[trees.conifer(i,19.,1.) for i in range(6)],T[:,:3],T[:,3],T[:,4],b.leafmat('leaf',.18)); zl=float(np.load(D+'/zl.npy'))
     b.water('L',lambda n,P:n.ramp(n.noise(P,.004,3,.5),[(.3,(.008,.20,.245)),(.7,(.022,.325,.345))]),[(.35,.05,.5),(1.4,.012,1.1),(.05,.10,.2)],1600,zl,(300,100),.03,.55)
 VOL=dict(kind=2,z0=3050.,z1=3750.,sig=.010,L=2600.,cov=.43,steps=56,Ld=450.,far=16000.,wind=(9.,-6.),haze=1/42e3,amb=.75,abot=.5,g=.6)
 def skyfx(c,bg,R,tx,ty,H,W,t):

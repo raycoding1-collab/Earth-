@@ -57,7 +57,7 @@ def render(H,W,ss,cam,R,tanx,tany,sun,L,E,day,box,wd,night,cl,lin,ngain,sgain,ag
                     # tangent-plane sun direction for cloud relief + shadows
                     sx=sun[0]-x*ms;sy=sun[1]-y*ms;sz=sun[2]-z*ms;sl=math.sqrt(sx*sx+sy*sy+sz*sz)+1e-6;st=min(6.,1/max(ms,.03));cc=cloud(cl,lin,x,y,z,6);e1=.0011;ch=cloud(cl,lin,x+sx/sl*e1,y+sy/sl*e1,z+sz/sl*e1,6);e2=.0010*st;cs=cloud(cl,lin,x+sx/sl*e2,y+sy/sl*e2,z+sz/sl*e2,5)
                     day_=max(0.,ms);cr=min(1.8,max(.25,1+(cc-ch)*3.2*min(2.5,st*.6)))
-                    hx=sun[0]-dx;hy=sun[1]-dy;hz=sun[2]-dz;hl=math.sqrt(hx*hx+hy*hy+hz*hz);nh=max(0.,(x*hx+y*hy+z*hz)/hl);nv=max(.02,-(x*dx+y*dy+z*dz));fr=.02+.98*(1-nv)**5;gl=nh**260*22.*fr/(4*nv)*2.2*oc
+                    hx=sun[0]-dx;hy=sun[1]-dy;hz=sun[2]-dz;hl=math.sqrt(hx*hx+hy*hy+hz*hz);nh=max(0.,(x*hx+y*hy+z*hz)/hl);nv=max(.02,-(x*dx+y*dy+z*dz));fr=.02+.98*(1-nv)**5;gl=nh**420*7.*fr/(4*nv)*2.2*oc
                     nx=tx(night,lon/360+.5,.5-lat/180,0,lin);ny=tx(night,lon/360+.5,.5-lat/180,1,lin)
                     dk=sst(.02,-.10,ms);nl=max(0.,nx-.012)*dk*ngain*(1-cc*.75)
                     if nl>0: nl*=max(0.,.25+3.2*max(0.,fbm(x*900,y*900,z*900,3))+1.6*max(0.,pn(x*2600,y*2600,z*2600)))
