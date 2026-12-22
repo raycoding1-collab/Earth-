@@ -188,7 +188,7 @@ def fade(t,a,b,fi=1.1,fo=1.0): return float(ss((t-a)/fi)*(1-ss((t-(b-fo))/fo)))
 def over(y,a,al,col=(1.,.985,.96),shadow=.30):
     if al<=.002: return y
     k=y.shape[1]/1920.
-    if shadow: s=cv2.GaussianBlur(a,(0,0),9*k)*shadow*al; y=y*(1-np.clip(s*1.5,0,.55))[...,None]
+    if shadow: s=cv2.GaussianBlur(a,(0,0),9*k)*shadow*al*al; y=y*(1-np.clip(s*1.5,0,.55))[...,None]
     m=(a*al)[...,None]; return y*(1-m)+np.array(col,'f4')*m
 HT=T0['home']
 @functools.lru_cache(4)
@@ -203,13 +203,16 @@ def titles(y,T):
     for s,(n,c,q) in CAP.items():
         t=T-T0[s]; a0,b0=CAPT[s]; al=fade(t,a0,b0,1.1,.9)
         if al>0:
-            g=(t-a0)*.0022; X=112; y=y*(1-(.20+.26*float(1-sst(.55,.85,np.median(y[int(H*.76):int(H*.92),:int(W*.3)]))))*al*capshade(H,W)); m1=L(n.upper(),CZ,52,.12+g,X,664,'l'); m2=L(c.upper()+'     '+q,JO,23,.17+g*.6,X+2,707,'l'); ha=1-np.exp(-blur(m1+m2*1.3,26*k)*2.6)+.55*(1-np.exp(-blur(m1+m2*1.2,7*k)*2.2)); y=y*(1-.52*al*np.clip(ha,0,1.25)[...,None]); y=over(y,m1,al*.98,shadow=.5); y=over(y,m2,al*.92,shadow=.5); w=0; b=np.zeros((H,W),'f4'); w=(66*ss((t-a0)/1.4))*k; cv2.rectangle(b,(int((X+2)*k),int(598*k)),(int((X+2)*k+w),int(598*k+max(1,1.8*k))),1.,-1); y=over(y,b,al*.8,shadow=.4)
+            g=(t-a0)*.0022; X=112; y=y*(1-(.20+.26*float(1-sst(.55,.85,np.median(y[int(H*.76):int(H*.92),:int(W*.3)]))))*al*capshade(H,W)); m1=L(n.upper(),CZ,52,.12+g,X,664,'l'); m2=L(c.upper()+'     '+q,JO,23,.17+g*.6,X+2,707,'l'); ha=1-np.exp(-blur(m1+m2*1.3,26*k)*2.6)+.55*(1-np.exp(-blur(m1+m2*1.2,7*k)*2.2)); y=soften(y,ha*al**1.8,k) if s=='fuji' else y*(1-.52*al**1.8*np.clip(ha,0,1.25)[...,None]); y=over(y,m1,al*.98,shadow=.5); y=over(y,m2,al*(.98 if s=='fuji' else .92),shadow=.5); w=0; b=np.zeros((H,W),'f4'); w=(66*ss((t-a0)/1.4))*k; cv2.rectangle(b,(int((X+2)*k),int(598*k)),(int((X+2)*k+w),int(598*k+max(1,1.8*k))),1.,-1); y=over(y,b,al*.8,shadow=.4)
     t=T-HT; al=fade(t,10.6,16.4,1.6,1.2); a2=fade(t,12.0,16.4,1.5,1.2)
     if al>0:
         m1=L('The most beautiful place in the universe',CI,50,.018+.002*(t-10.6),610,556); m2=L('is the one we already share.',CI,50,.018+.002*(t-10.6),610,622); ha=1-np.exp(-blur(m1*al+m2*a2,34*k)*3.2); y=y*(1-.62*np.clip(ha,0,1)[...,None]); y=over(y,m1,al*.97,shadow=.5); y=over(y,m2,a2*.97,shadow=.5)
     al=fade(t,22.6,27.4,1.4,1.2)
     if al>0: y=over(y,L('ONE  DAY  ON  EARTH',CZ,47,.17+.004*(t-22.6),1480,412),al)
     return y
+def soften(y,ha,k):
+    """busy blossoms behind small type: melt them slightly out of focus and darken, only right behind the letters"""
+    H,W=y.shape[:2]; h0,w1=int(H*.70),int(W*.42); m=np.clip(ha[h0:,:w1],0,1)[...,None]; c=y[h0:,:w1]; b=cv2.GaussianBlur(np.ascontiguousarray(c),(0,0),9*k); y=y.copy(); y[h0:,:w1]=(c*(1-.85*m)+b*.85*m)*(1-.66*m); return y
 def segs(T):
     """-> (shot, t, next, tn, p, kind)"""
     for i,(s,k,d) in enumerate(CUT):
