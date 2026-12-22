@@ -110,3 +110,17 @@ def cirrus(bg,R,tanx,tany,sun,sc,t,amt,cov,stretch,seed):
             mu=dx*sun[0]+dy*sun[1]+dz*sun[2];p=.09+.5*hg(mu,.75)+.10*hg(mu,.3)
             for c in range(3): o[j,i,c]=bg[j,i,c]*(1-k*.55)+k*sc[c]*p
     return o
+@njit(parallel=True,fastmath=True)
+def cirrus_eq(bg,sun,sc,t,amt,cov,stretch,seed):
+    """thin high cloud painted on a plane overhead, lit by the sun's own colour"""
+    H,W,_=bg.shape;o=bg.copy()
+    for j in prange(H//2):
+        for i in range(W):
+            a=((i+.5)/W*2-1)*math.pi;b=math.pi*(.5-(j+.5)/H)
+            dx=math.cos(b)*math.cos(a);dy=math.cos(b)*math.sin(a);dz=math.sin(b)
+            if dz<=.004: continue
+            q=1/(dz+.035);x=dx*q*stretch[0]+t*.006;y=dy*q*stretch[1];wx=fbm(x*.6,y*.6,seed,3);wy=fbm(x*.6+7,y*.6+3,seed,3)
+            f=fbm(x*.55+wx*1.1,y*.55+wy*1.1,seed+2.,7,.56);m=fbm(x*.17+3.,y*.17,seed+9.,3);k=sst(-.05,.75,f*.8+m*.9+cov-.5)*amt*sst(.004,.05,dz)
+            mu=dx*sun[0]+dy*sun[1]+dz*sun[2];p=.09+.5*hg(mu,.75)+.10*hg(mu,.3)
+            for c in range(3): o[j,i,c]=bg[j,i,c]*(1-k*.55)+k*sc[c]*p
+    return o

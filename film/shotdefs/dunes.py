@@ -1,12 +1,12 @@
 """Sahara, last light: over knife-edge crests to a caravan, sinking until the sun goes behind the sand."""
 import numpy as np, os
 import shots as S
-D=os.path.join(S.__file__.rsplit('/',1)[0],'..','cache','dunes'); SUN=(5.2,268.); E0=20.
+D=os.path.join(S.__file__.rsplit('/',1)[0],'..','cache','dunes'); SUN=(5.4,263.); E0=20.
 import math
 def cam(t):
     u=t/15.; p=S.cr(PATH,u)+S.drift(t,13,.5); g=S.cr(AIM,u); return p,S.look(p,g,1.*np.sin(t*.3)),30.
-PATH=[(560,-190,96),(400,-120,88),(262,-62,80),(150,-22,66)]; AIM=[(-300,40,30),(-300,30,34),(-300,14,40),(-300,6,56)]
-SHOT=dict(name='dunes',dur=15.,cam=cam,spp=48,near=.3,ex=.62)
+PATH=[(365,-690,112),(330,-440,90),(255,-200,76),(140,-28,60)]; AIM=[(330,150,20),(120,120,24),(-150,40,36),(-300,4,57)]
+SHOT=dict(name='dunes',dur=15.,cam=cam,spp=48,near=.3,ex=.44,gain=(1.03,.99,.97))
 def height(x,y):
     """barchanoid ridges: gentle windward face, 32-degree slip face, sinuous crests"""
     import nm
@@ -27,9 +27,9 @@ def person(r):
     import trees; m=trees.M(); c=np.array([.05,.09,.17]) if r.rand()<.6 else np.array([.55,.50,.42]); m.add(*trees._tube([[0,0,.08],[0,0,.75],[0,0,1.28],[0,0,1.46]],[.27,.23,.21,.07],9),c); m.add(*trees._tube([[0,0,1.45],[0,0,1.58],[0,0,1.72],[0,0,1.78]],[.08,.135,.13,.04],8),[.50,.46,.38]); m.add(*trees._tube([[0,-.27,1.35],[.12,-.30,1.05],[.28,-.25,.95]],[.07,.06,.04],6),c); return m.out()
 def prep():
     import nm, terr, skyio
-    os.makedirs(D,exist_ok=True); x,y=terr.polar((PATH[0][0]+25,PATH[0][1]-10),205,345,3,9000,2500,3300,1.); z=height(x,y); n=terr.normals(x,y,z); d=nm.fbm_a(x/9,y/9,x*0,5); b=nm.fbm_a(x/700,y/700,x*0+9,3); col=np.array([.60,.335,.150])*(1+.10*d[...,None]+.16*b[...,None]); st=np.clip((n[...,2]-.86)*8,0,1); terr.save(D+'/t',x,y,z,col,st)
+    os.makedirs(D,exist_ok=True); x,y=terr.polar((PATH[0][0]+25,PATH[0][1]-10),225,402,3,9000,3100,3300,1.); z=height(x,y); n=terr.normals(x,y,z); d=nm.fbm_a(x/9,y/9,x*0,5); b=nm.fbm_a(x/700,y/700,x*0+9,3); col=np.array([.60,.335,.150])*(1+.10*d[...,None]+.16*b[...,None]); st=np.clip((n[...,2]-.86)*8,0,1); terr.save(D+'/t',x,y,z,col,st)
     # caravan route: follow the crest line crossing the frame
-    yy=np.linspace(-95,150,140); xs=np.linspace(-150,20,400); X,Y=np.meshgrid(xs,yy); Z=height(X,Y); k=Z.argmax(1); import scipy.ndimage as nd; cx=nd.gaussian_filter1d(xs[k],5.); cz=height(cx,yy); np.save(D+'/route.npy',np.stack([cx,yy,cz],1)); print('crest',np.round(np.stack([cx,yy,cz],1)[::20],1).tolist()); P=np.array([cam(t)[0] for t in np.linspace(0,15,16)]); print('clear',np.round(P[:,2]-hp(P[:,0],P[:,1]),1).tolist()); skyio.make(D,SUN,300.,2.4,E0)
+    yy=np.linspace(-95,150,140); xs=np.linspace(-150,20,400); X,Y=np.meshgrid(xs,yy); Z=height(X,Y); k=Z.argmax(1); import scipy.ndimage as nd; cx=nd.gaussian_filter1d(xs[k],5.); cz=height(cx,yy); np.save(D+'/route.npy',np.stack([cx,yy,cz],1)); print('crest',np.round(np.stack([cx,yy,cz],1)[::20],1).tolist()); P=np.array([cam(t)[0] for t in np.linspace(0,15,16)]); print('clear',np.round(P[:,2]-hp(P[:,0],P[:,1]),1).tolist()); skyio.make(D,SUN,300.,2.0,E0,lambda a:a*np.array([1.16,.93,.96],'f4'))
 def build(b,fr):
     import json, trees, bpy, random; J=json.load(open(D+'/sky.json')); b.set_fog(D+'/haze.exr',[(1/16e3,500.,0.),(1/2600.,16.,4.)],(.8,1.,1.25)); b.world(D+'/world.exr'); b.sun(J['dir'],J['sun'])
     def m(n):

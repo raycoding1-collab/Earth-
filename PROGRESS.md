@@ -13,4 +13,5 @@ Artifacts are `fr-<shot>-<first frame>-v<version>` (linear EXR). Then `film/edit
 | everest | rendering v1 |
 | dawn, home | rendering v1 |
 | borabora, canyon, moraine | rendering v1 |
-| dunes, uyuni, lofoten | building |
+| lofoten, dunes, uyuni | rendering v1 |
+| zhangjiajie, fuji, reef | building |
