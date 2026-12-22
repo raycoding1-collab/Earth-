@@ -101,11 +101,17 @@ def _fly(H,W,ph,sx,sy,t,sd):
     return r
 def tcloud(A,B,p,t,tint=None,peak=1.,dirn=(0,-.3),warm=.0):
     """fly through banks of cloud: they close over A, stream past the lens, and open onto B"""
-    H,W=A.shape[:2]; h,w=H//2,W//2; e=1-abs(2*p-1); E=float(ss(min(1,e*1.9))); T=np.zeros((h,w),'f4'); C=np.zeros((h,w),'f4')
+    H,W=A.shape[:2]; h,w=H//2,W//2; e=1-abs(2*p-1); T=np.zeros((h,w),'f4'); C=np.zeros((h,w),'f4'); Ls=[]
     for l in range(4):
-        q=p*1.55+l/4.; ph=q%1.; n=_fly(h,w,ph,3.1*l+dirn[0]*p,1.7*l+dirn[1]*p,t,11.+5*l+7*int(q)); n=cv2.GaussianBlur(n,(0,0),.6+5.*ph**3*w/960.*2); a=math.sin(math.pi*min(ph*1.02,1.))**.8; d=np.clip((n+1.20*E-.46)*2.2,0,1)*a*min(1.,E*1.6); T+=d*1.5; C+=d*np.clip(.58+.80*n,0.25,1.3)
+        q=p*1.55+l/4.; ph=q%1.; n=_fly(h,w,ph,3.1*l+dirn[0]*p,1.7*l+dirn[1]*p,t,11.+5*l+7*int(q)); n=cv2.GaussianBlur(n,(0,0),.6+5.*ph**3*w/960.*2); Ls.append((n,math.sin(math.pi*min(ph*1.02,1.))**.8))
+    dens=lambda n,a,E:np.clip((n+1.20*E-.46)*2.2,0,1)*a*min(1.,E*1.6)
+    # solve for the density that gives an even build-up of cover, so the bank closes and opens smoothly
+    want=float(ss(min(1,e/.80))); lo,hi=0.,1.25; k=max(1,h//100)
+    for _ in range(14):
+        E=(lo+hi)/2; cov=float((1-np.exp(-1.5*sum(dens(n[::k,::k],a,E)*1.5 for n,a in Ls))).mean()); lo,hi=(E,hi) if cov<want else (lo,E)
+    for n,a in Ls: d=dens(n,a,E); T+=d*1.5; C+=d*np.clip(.58+.80*n,0.25,1.3)
     T,C=[cv2.resize(q,(W,H),interpolation=cv2.INTER_CUBIC) for q in (T,C)]; o=1-np.exp(-np.maximum(T,0)*1.5); core=float(ss(np.clip((e-.76)/.22,0,1))); o=(o*(1-core)+np.maximum(o,1.)*core)*peak; sh=C/np.maximum(T/1.5,1e-3); sh=np.clip(sh,.3,1.25)
-    ca,cb=[np.percentile(q.reshape(-1,3)[::97],93,axis=0) for q in (A,B)]; m=max(ca.mean(),cb.mean()); f=lambda c:c/max(c.mean(),1e-4)*np.clip(c.mean(),.42*m,.95); c=f(ca)*(1-p)+f(cb)*p; l=c.mean(); c=(c*.62+l*.38)*(np.array([1.06,1.,.93])**warm)*(1. if tint is None else np.array(tint)); c=c*(1+.55*E); c=c*min(1.,.60/max(float(c.mean()),1e-3)); w_=sst(.40,.60,p+(sh-.8)*.12)[...,None]
+    ca,cb=[np.percentile(q.reshape(-1,3)[::97],93,axis=0) for q in (A,B)]; m=max(ca.mean(),cb.mean()); f=lambda c:c/max(c.mean(),1e-4)*np.clip(c.mean(),.42*m,.95); c=f(ca)*(1-p)+f(cb)*p; l=c.mean(); c=(c*.62+l*.38)*(np.array([1.06,1.,.93])**warm)*(1. if tint is None else np.array(tint)); c=c*(1+.55*want); c=c*min(1.,.60/max(float(c.mean()),1e-3)); w_=sst(.40,.60,p+(sh-.8)*.12)[...,None]
     return (A*(1-w_)+B*w_)*(1-o[...,None])+(c.astype('f4')*(.42+.74*sh)[...,None])*o[...,None]
 def tluma(A,B,p,t,soft=.55,keep=.35):
     """light-led dissolve: the brightest parts of B arrive first, the lights of A leave last"""
