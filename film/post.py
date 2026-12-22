@@ -1,5 +1,5 @@
 """python post.py shot outdir [--keep] [--prev]: raw EXR -> sky + volumetrics -> linear half EXR. Watches for frames when --watch."""
-import sys, os, json, time, glob, importlib, numpy as np
+import sys, os, json, time, glob, importlib, numpy as np, cv2
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import shots as S, nm, vol, skyio
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')
@@ -27,7 +27,7 @@ class Ctx:
             h,w=(H+1)//2,(W+1)//2; Zl=Z[:h*2:2,:w*2:2]; Zl=np.ascontiguousarray(Zl); sd=np.array(s.J['dir']); sc=np.array(s.J['sun'])*V.get('sung',1.); zen=s.sky[20:200].mean((0,1)).astype('float64'); hor=s.sky[490:508].mean((0,1)).astype('float64')
             am=(zen*.9+hor*.12)*V.get('amb',1.); ab=hor*V.get('abot',.35); P=np.array([V['z0'],V['z1'],V['L'],V['cov'],*V.get('wind',(0,0,0))[:2],V.get('rough',600.),0.])
             lo=vol.march(V['kind'],s.t,p,R,tx,ty,Zl,sd,sc,am,ab,s.sh,np.array([V.get('ext',0.) if s.sh.shape[0]>2 else 0.,V.get('res',1.)]),P,V['sig'],V.get('steps',90),V.get('Ld',900.),V.get('far',3e4),V.get('haze',0.),s.sky,t,(f%16)*1.,V.get('g',.72))
-            v=vol.upsample(lo,Zl,Z); rgb=rgb*v[...,3:]+v[...,:3]
+            v=cv2.GaussianBlur(vol.upsample(lo,Zl,Z),(0,0),.8*W/1920+.05); rgb=rgb*v[...,3:]+v[...,:3]
         if hasattr(M,'postfx'): rgb=M.postfx(s,rgb,a,Z,p,R,tx,ty,t)
         return rgb
 if __name__=='__main__':
