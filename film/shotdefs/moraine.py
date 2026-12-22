@@ -1,10 +1,10 @@
 """Moraine Lake, Valley of the Ten Peaks: gliding over the forest onto glacial turquoise."""
 import numpy as np, os
 import shots as S
-D=os.path.join(S.__file__.rsplit('/',1)[0],'..','cache','moraine'); SUN=(34.,93.); E0=20.; ZL=1887.
+D=os.path.join(S.__file__.rsplit('/',1)[0],'..','cache','moraine'); SUN=(40.,92.); E0=20.; ZL=1887.
 def cam(t):
-    u=t/14.; p=S.cr([(1400,1790,2015),(1130,1350,1996),(860,930,1968),(600,560,1935)],u)+S.drift(t,3,1.6); g=S.cr([(-300,-1500,2130),(-420,-1650,2110),(-480,-1700,2030),(-150,-1050,1860)],u); return p,S.look(p,g,.8*np.sin(t*.35)),24.
-SHOT=dict(name='moraine',dur=14.,cam=cam,spp=30,near=1.,ex=.58)
+    u=t/14.; p=S.cr([(1300,1600,2262),(1120,1270,2160),(925,925,2032),(760,610,1934)],u)+S.drift(t,3,1.6); g=S.cr([(-330,-1700,2010),(-340,-1750,2040),(-330,-1650,2055),(-300,-1500,2064)],u); return p,S.look(p,g,.8*np.sin(t*.35)),24.
+SHOT=dict(name='moraine',dur=14.,cam=cam,spp=30,near=1.,ex=.54)
 def prep():
     import nm, terr, skyio
     from scipy import ndimage as nd
@@ -27,7 +27,7 @@ def prep():
 def build(b,fr):
     import json, trees; J=json.load(open(D+'/sky.json')); b.set_fog(D+'/haze.exr',[(1/42e3,2500.,1900.)],(.7,1.,1.55)); b.world(D+'/world.exr'); b.sun(J['dir'],J['sun'])
     b.load_grid('T',D+'/t',b.mat('T',b.rocksnow(2.6,.55))); T=np.load(D+'/trees.npy'); b.plants('F',[trees.conifer(i,19.,1.) for i in range(6)],T[:,:3],T[:,3],T[:,4],b.leafmat('leaf',.18)); zl=float(np.load(D+'/zl.npy'))
-    b.water('L',lambda n,P:n.ramp(n.noise(P,.004,3,.5),[(.3,(.008,.20,.245)),(.7,(.022,.325,.345))]),[(.35,.05,.5),(1.4,.012,1.1),(.05,.10,.2)],1600,zl,(300,100),.03,.55)
-VOL=dict(kind=2,z0=3050.,z1=3750.,sig=.010,L=2600.,cov=.43,steps=56,Ld=450.,far=16000.,wind=(9.,-6.),haze=1/42e3,amb=.75,abot=.5,g=.6)
+    b.water('L',lambda n,P:n.ramp(n.noise(P,.004,3,.5),[(.3,(.004,.125,.165)),(.7,(.014,.225,.250))]),[(.35,.05,.5),(1.4,.012,1.1),(.05,.10,.2)],1600,zl,(300,100),.03,.55)
+VOL=dict(kind=2,z0=3050.,z1=3750.,sig=.010,L=2600.,cov=.36,steps=56,Ld=450.,far=16000.,wind=(9.,-6.),haze=1/42e3,amb=.75,abot=.5,g=.6)
 def skyfx(c,bg,R,tx,ty,H,W,t):
     import vol; return vol.cirrus(bg,R,tx,ty,np.array(c.J['dir']),np.array(c.J['sun']),t,.30,.40,(2.4,1.4),11.)

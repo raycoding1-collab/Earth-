@@ -13,7 +13,7 @@ T0={}; _t=0.
 for _s,_k,_d in CUT: T0[_s]=_t; _t+=DUR[_s]-_d
 TAIL=3.5; TOTAL=_t+TAIL; NF=int(round(TOTAL*FPS))
 # exposure curves in shot seconds (space shots carry their own)
-EX=dict(everest=1.,zhangjiajie=.66,fuji=.60,moraine=.58,borabora=.56,reef=.86,canyon=([0,3,8,15],[1.0,.86,.52,.50]),dunes=.44,uyuni=1.,lofoten=1.5)
+EX=dict(everest=([0,2,6],[1.5,1.4,1.05]),zhangjiajie=.66,fuji=.60,moraine=.54,borabora=.56,reef=.86,canyon=([0,3,8,15],[1.0,.86,.52,.50]),dunes=.44,uyuni=1.,lofoten=1.5)
 GAIN=dict(zhangjiajie=(1.02,1.,.97),reef=(1.06,1.,.97),canyon=(.93,1.,1.13),dunes=(1.03,.99,.97))
 CAP=dict(everest=('Mount Everest','Himalaya','27.99° N   86.93° E'),zhangjiajie=('Zhangjiajie','China','29.32° N   110.43° E'),fuji=('Mount Fuji','Japan','35.36° N   138.73° E'),moraine=('Moraine Lake','Canada','51.32° N   116.19° W'),borabora=('Bora Bora','French Polynesia','16.50° S   151.74° W'),canyon=('Grand Canyon','Arizona','36.11° N   112.11° W'),dunes=('The Sahara','Morocco','31.15° N   3.97° W'),uyuni=('Salar de Uyuni','Bolivia','20.13° S   67.49° W'),lofoten=('Lofoten','Norway','68.21° N   13.60° E'))
 CAPT={k:(2.0,6.6) for k in CAP}; CAPT.update(fuji=(2.2,6.8),canyon=(3.2,7.8),uyuni=(2.4,7.2),lofoten=(3.,7.8),borabora=(2.4,7.))
@@ -26,7 +26,7 @@ class Src:
         n=int(DUR[shot]*FPS); f=min(max(int(f),0),n-1); p=f'{s.d}/{shot}/{f:04d}.exr'
         if not os.path.exists(p):
             if not s.loose: raise FileNotFoundError(p)
-            L=sorted(glob.glob(f'{s.d}/{shot}/[0-9]*.exr'));
+            L=sorted(glob.glob(f'{s.d}/{shot}/[0-9][0-9][0-9][0-9].exr'));
             if not L: return np.full((s.H,s.W,3),.18,'f4')
             p=min(L,key=lambda q:abs(int(os.path.basename(q)[:4])-f))
         if p in s.c: return s.c[p]
@@ -70,7 +70,7 @@ def optics(x,shot,t):
             col=np.array([1.,.78,.52],'f4') if shot!='reef' else np.array([.75,1.,.95],'f4'); yy,xx=np.mgrid[0:H,0:W].astype('f4'); dx,dy=(xx-px)/W,(yy-py)/W; r2=dx*dx+dy*dy; a=np.arctan2(dy,dx); rr=np.sqrt(r2); g=.10*np.exp(-r2/.0016)+.055*np.exp(-rr/.060)+.024*np.exp(-rr/.21); st=np.exp(-np.abs(dy)*430)*np.exp(-np.abs(dx)*5.2)*.10
             star=(np.abs(np.cos(a*4+.35))**60+.6*np.abs(np.cos(a*7+1.))**90)*np.exp(-rr*21)*.12; o=o+(FL[shot]*vis)*((g+star)[...,None]*col+st[...,None]*np.array([1.,.70,.42],'f4')*(1. if shot!='reef' else .0))
             for s_,rad,c in ((-.42,.030,(.35,.55,1.)),(-.75,.052,(.9,.5,.25)),(-1.25,.085,(.25,.8,.55)),(.38,.018,(1.,.6,.3))):
-                cx,cy=W/2+(px-W/2)*s_,H/2+(py-H/2)*s_; d=np.sqrt((xx-cx)**2+(yy-cy)**2)/W; o=o+(FL[shot]*vis*.0085)*((1-sst(rad*.90,rad,d))*(.45+.55*(d/rad)**2))[...,None]*np.array(c,'f4')
+                cx,cy=W/2+(px-W/2)*s_,H/2+(py-H/2)*s_; d=np.sqrt((xx-cx)**2+(yy-cy)**2)/W; o=o+(FL[shot]*vis*.0034)*((1-sst(rad*.86,rad,d))*(.45+.55*(d/rad)**2))[...,None]*np.array(c,'f4')
     return o
 # ---------------------------------------------------------------- transitions
 @njit(parallel=True,fastmath=True)
@@ -89,11 +89,24 @@ def zoomblur(x,s,n=10,cx=.5,cy=.5):
     H,W=x.shape[:2]; o=np.zeros_like(x)
     for i in range(n): z=1+s*(i+.5)/n; M=np.array([[z,0,cx*W*(1-z)],[0,z,cy*H*(1-z)]],'f4'); o+=cv2.warpAffine(np.minimum(x,40.),M,(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
     return o/n
-def tcloud(A,B,p,t,tint=None,zoom=2.6,peak=1.,dirn=(0,-.6)):
-    """fly through a bank of vapour: it closes over A, opens onto B"""
-    H,W=A.shape[:2]; e=1-abs(2*p-1); z=zoom*(1.55-1.1*p); n=field(H,W,z,dirn[0]*p*3,dirn[1]*p*3,t*.8,6,.55); n2=field(H,W,z*.42,5+dirn[0]*p*5,2+dirn[1]*p*5,t*.6+4,5,.55); d=np.clip(ss(np.clip(e*1.55,0,1))*1.9-.62+n*1.35+n2*1.1*e,0,1)*float(ss(min(1,e*4))); d=(d*d*(3-2*d))[...,None]*peak
-    ca,cb=[np.percentile(q.reshape(-1,3)[::97],82,axis=0) for q in (A,B)]; c=(ca*(1-p)+cb*p); lum=c.mean(); c=(c*.55+lum*.45)*(1. if tint is None else np.array(tint)); c=c*(.80+.62*np.clip(n*1.3+n2+.35,0,1.3))[...,None]
-    w=sst(.36,.64,p+n*.10)[...,None]; return (A*(1-w)+B*w)*(1-d)+c.astype('f4')*d
+@njit(parallel=True,fastmath=True)
+def _fly(H,W,ph,sx,sy,t,sd):
+    """one bank of vapour rushing past: billowy (abs-noise) density seen at a zoom that grows as it approaches"""
+    r=np.empty((H,W),'float32'); z=5.2*math.pow(.11,ph)
+    for j in prange(H):
+        for i in range(W):
+            x=(i/W-.5)*z+sx; y=(j/W-.21)*z*1.25+sy; b=nm.fbm(x*.55,y*.55,t*.12+sd,3); c=0.; a=.5; f=1.
+            for o in range(6): c+=a*(1-2.2*abs(nm.pn(x*f*1.15+sd,y*f*1.15,t*.25+sd*3+o*7.3))); a*=.52; f*=2.07
+            r[j,i]=b*1.5+(c-.55)*1.15
+    return r
+def tcloud(A,B,p,t,tint=None,peak=1.,dirn=(0,-.3),warm=.0):
+    """fly through banks of cloud: they close over A, stream past the lens, and open onto B"""
+    H,W=A.shape[:2]; h,w=H//2,W//2; e=1-abs(2*p-1); E=float(ss(min(1,e*1.9))); T=np.zeros((h,w),'f4'); C=np.zeros((h,w),'f4')
+    for l in range(4):
+        q=p*1.55+l/4.; ph=q%1.; n=_fly(h,w,ph,3.1*l+dirn[0]*p,1.7*l+dirn[1]*p,t,11.+5*l+7*int(q)); n=cv2.GaussianBlur(n,(0,0),.6+5.*ph**3*w/960.*2); a=math.sin(math.pi*min(ph*1.02,1.))**.8; d=np.clip((n+1.20*E-.46)*2.2,0,1)*a*min(1.,E*1.6); T+=d*1.5; C+=d*np.clip(.58+.80*n,0.25,1.3)
+    T,C=[cv2.resize(q,(W,H),interpolation=cv2.INTER_CUBIC) for q in (T,C)]; o=1-np.exp(-np.maximum(T,0)*1.5); core=float(ss(np.clip((e-.76)/.22,0,1))); o=(o*(1-core)+np.maximum(o,1.)*core)*peak; sh=C/np.maximum(T/1.5,1e-3); sh=np.clip(sh,.3,1.25)
+    ca,cb=[np.percentile(q.reshape(-1,3)[::97],93,axis=0) for q in (A,B)]; m=max(ca.mean(),cb.mean()); f=lambda c:c/max(c.mean(),1e-4)*np.clip(c.mean(),.42*m,.95); c=f(ca)*(1-p)+f(cb)*p; l=c.mean(); c=(c*.62+l*.38)*(np.array([1.06,1.,.93])**warm)*(1. if tint is None else np.array(tint)); c=c*(1+.55*E); c=c*min(1.,.60/max(float(c.mean()),1e-3)); w_=sst(.40,.60,p+(sh-.8)*.12)[...,None]
+    return (A*(1-w_)+B*w_)*(1-o[...,None])+(c.astype('f4')*(.42+.74*sh)[...,None])*o[...,None]
 def tluma(A,B,p,t,soft=.55,keep=.35):
     """light-led dissolve: the brightest parts of B arrive first, the lights of A leave last"""
     H,W=A.shape[:2]; k=W/1920.; la=blur(A,9*k).mean(2); lb=blur(B,9*k).mean(2); ra=la/(la+np.percentile(la,70)+1e-4); rb=lb/(lb+np.percentile(lb,70)+1e-4); n=field(H,W,3.,0,0,t*.5,4,.5); w=sst(0,1,np.clip((ss(p)*(1+2*soft)-soft)+soft*(1.3*(rb-.5)-keep*2*(ra-.5)*(1-p)+.5*n),0,1))[...,None]; w=w*float(ss(min(1,p*5)))+(1-w)*0; w=1-(1-w)*float(ss(min(1,(1-p)*5))); return A*(1-w)+B*w
@@ -131,7 +144,7 @@ def tpetals(A,B,p,t):
     H,W=A.shape[:2]; xx=(np.arange(W)/W)[None]; n=field(H,W,3.,-p*4,0,t,5,.55); w=sst(-.16,.16,(-.30+1.60*sst(.10,.90,p))-xx+n*.42)[...,None]; o=A*(1-w)+B*w; e=np.exp(-((-.30+1.60*sst(.10,.90,p)-xx+n*.42)/.17)**2)[...,None]; c=np.percentile(B.reshape(-1,3)[::97],80,axis=0)*np.array([1.08,.97,.99]); o=o*(1-.42*e)+.42*e*c.astype('f4'); return petals(o.astype('f4').copy(),p,t)
 def trans(kind,A,B,p,t,ctx):
     if kind in('cloud','mist'): return tcloud(A,B,p,t,**ctx)
-    if kind=='dust': return tcloud(A,B,p,t,tint=(1.16,.96,.74),zoom=3.6,peak=.93,dirn=(-1.5,-.1))
+    if kind=='dust': return tcloud(A,B,p,t,tint=(1.14,.97,.80),peak=.96,dirn=(-1.2,-.1))
     if kind=='petals': return tpetals(A,B,p,t)
     if kind=='ripple': return tripple(A,B,p,t)
     if kind=='plunge': return tplunge(A,B,p,t)
@@ -164,17 +177,19 @@ def over(y,a,al,col=(1.,.985,.96),shadow=.30):
     if shadow: s=cv2.GaussianBlur(a,(0,0),9*k)*shadow*al; y=y*(1-np.clip(s*1.5,0,.55))[...,None]
     m=(a*al)[...,None]; return y*(1-m)+np.array(col,'f4')*m
 HT=T0['home']
+@functools.lru_cache(4)
+def capshade(H,W): yy,xx=np.mgrid[0:H,0:W]; return np.exp(-(np.maximum(0,xx/W-.17)/.13)**2-(np.maximum(0,np.abs(yy/H-.845)-.03)/.085)**2).astype('f4')[...,None]
 def titles(y,T):
     H,W=y.shape[:2]; k=W/1920.; L=lambda *a,**b: line(a[0],a[1],a[2]*k,a[3],W,H,a[4]*k,a[5]*k,*a[6:])
     al=fade(T,1.6,6.6,1.6,1.3)
-    if al>0: y=over(y,L('Every moment, somewhere on Earth, the sun is rising.',CI,43,.018+.0022*(T-1.6),960,415),al*.94)
-    al=fade(T,9.3,15.0,1.8,1.4)
+    if al>0: y=over(y,L('Every moment, somewhere on Earth, the sun is rising.',CI,48,.018+.0022*(T-1.6),960,392),al*.94)
+    al=fade(T,9.0,14.7,1.8,1.3)
     if al>0:
-        g=ss((T-9.3)/6.); a=L('ONE  DAY  ON  EARTH',CZ,96,.17+.045*g,960,432); y=y+(blur(a,16*k)*al*.20)[...,None]*np.array([1.,.82,.6],'f4'); y=over(y,a,al)
+        g=ss((T-9.)/6.); a=L('ONE  DAY  ON  EARTH',CZ,100,.17+.045*g,960,268); y=y+(blur(a,16*k)*al*.20)[...,None]*np.array([1.,.82,.6],'f4'); y=over(y,a,al)
     for s,(n,c,q) in CAP.items():
         t=T-T0[s]; a0,b0=CAPT[s]; al=fade(t,a0,b0,1.1,.9)
         if al>0:
-            g=(t-a0)*.0022; X=112; y=over(y,L(n.upper(),CZ,42,.13+g,X,668,'l'),al*.97,shadow=.5); y=over(y,L(c.upper()+'     '+q,JO,17.5,.20+g*.6,X+2,704,'l'),al*.86,shadow=.5); b=np.zeros((H,W),'f4'); w=(66*ss((t-a0)/1.4))*k; cv2.rectangle(b,(int((X+2)*k),int(614*k)),(int((X+2)*k+w),int(614*k+max(1,1.6*k))),1.,-1); y=over(y,b,al*.8,shadow=.4)
+            g=(t-a0)*.0022; X=112; y=y*(1-.50*al*capshade(H,W)); y=over(y,L(n.upper(),CZ,52,.12+g,X,664,'l'),al*.97,shadow=.5); y=over(y,L(c.upper()+'     '+q,JO,23,.17+g*.6,X+2,707,'l'),al*.86,shadow=.5); w=0; b=np.zeros((H,W),'f4'); w=(66*ss((t-a0)/1.4))*k; cv2.rectangle(b,(int((X+2)*k),int(598*k)),(int((X+2)*k+w),int(598*k+max(1,1.8*k))),1.,-1); y=over(y,b,al*.8,shadow=.4)
     t=T-HT; al=fade(t,15.6,21.6,1.7,1.3)
     if al>0: y=over(y,L('The most beautiful place in the universe',CI,46,.016+.002*(t-15.6),1335,392),al*.95); y=over(y,L('is the one we already share.',CI,46,.016+.002*(t-15.6),1335,452),fade(t,17.0,21.6,1.5,1.3)*.95)
     al=fade(t,22.6,27.4,1.4,1.2)
@@ -186,7 +201,7 @@ def segs(T):
         e=T0[s]+DUR[s]
         if k and T>=e-d and T<e: n=CUT[i+1][0]; return s,T-T0[s],n,T-T0[n],(T-(e-d))/d,k
         if T<e-(d if k else 0) or not k: return s,T-T0[s],None,0,0,None
-CLOUD=dict(dawn=dict(zoom=2.4,dirn=(0,-1.)),everest=dict(zoom=2.8,dirn=(.7,-.2)),moraine=dict(zoom=2.5,dirn=(0,-.8)))
+CLOUD=dict(dawn=dict(warm=1.6),everest=dict(dirn=(.7,-.2),warm=1.),moraine=dict())
 def frame(src,f):
     T=f/FPS; s,t,n,tn,p,k=segs(T); A=graded(src,s,min(t,DUR[s]-1/FPS)); c0,s0=LOOK[s]
     if n:
