@@ -11,11 +11,22 @@ def tx(im,u,v,c,lin):
     p,q,r,s=im[j,a,c],im[j,b,c],im[j+1,a,c],im[j+1,b,c]
     return (lin[p]*(1-x)+lin[q]*x)*(1-y)+(lin[r]*(1-x)+lin[s]*x)*y
 @njit(fastmath=True)
-def cloud(cl,lin,x,y,z,det):
-    wx=fbm(x*9,y*9,z*9,3)*.012;wy=fbm(x*9+5,y*9,z*9+3,3)*.012;lon=math.atan2(y+wy,x+wx);lat=math.asin(min(1.,max(-1.,z+wx*.7)));u=lon/6.2831853+.5;v=.5-lat/3.14159265
-    H,W,_=cl.shape;a=(u%1.)*W-.5;b=min(max(v*H-.5,0.),H-1.001);i=int(math.floor(a));j=int(b);a-=i;b-=j;m=((cl[j,i%W,0]*(1-a)+cl[j,(i+1)%W,0]*a)*(1-b)+(cl[j+1,i%W,0]*(1-a)+cl[j+1,(i+1)%W,0]*a)*b)/255.
-    f=fbm(x*34+wx*30,y*34,z*34,det,.58);g=fbm(x*11,y*11,z*11+4,3)
-    return min(1.,sst(.09,.95,m*1.7+f*.5*min(1.,m*5+.16)+max(0.,g-.02)*.75*(.45+f)))
+def cub(im,u,v):
+    """B-spline lookup of the cloud map (no pixel blocks)"""
+    H,W,_=im.shape;x=(u%1.)*W-.5;y=min(max(v*H-.5,1.),H-3.);i=int(math.floor(x));j=int(math.floor(y));a=x-i;b=y-j;o=0.
+    for q in range(4):
+        wy=(1-b)**3/6 if q==0 else ((3*b**3-6*b*b+4)/6 if q==1 else ((-3*b**3+3*b*b+3*b+1)/6 if q==2 else b**3/6))
+        for p in range(4):
+            wx=(1-a)**3/6 if p==0 else ((3*a**3-6*a*a+4)/6 if p==1 else ((-3*a**3+3*a*a+3*a+1)/6 if p==2 else a**3/6));o+=wx*wy*im[j-1+q,(i-1+p)%W,0]
+    return o/255.
+@njit(fastmath=True)
+def cloud(cl,x,y,z,det):
+    """satellite cloud map, warped into swirls and eroded into cells; returns cover and a height for relief"""
+    wx=fbm(x*9,y*9,z*9,3)*.011;wy=fbm(x*9+5,y*9,z*9+3,3)*.011;vx=fbm(x*62+wx*90,y*62,z*62+9,min(det,5),.55)*.0034;vy=fbm(x*62+7,y*62+wy*90,z*62,min(det,5),.55)*.0034
+    m=cub(cl,math.atan2(y+wy+vy,x+wx+vx)/6.2831853+.5,.5-math.asin(min(1.,max(-1.,z+wx*.7+vx*.8)))/3.14159265)
+    f=fbm(x*38+(wx+vx)*60,y*38+(wy+vy)*60,z*38,det,.62);g=fbm(x*11,y*11,z*11+4,3);b=0.
+    if det>4: b=min(1.,abs(fbm(x*150+vx*300,y*150+vy*300,z*150,det-2,.56))*2.6)-.42
+    h=m*1.55+f*.80*min(1.,m*4.2+.14)+b*.30*min(1.,m*3.2+.06)+max(0.,g+.03)*.95*(.36+f+b*.5);return sst(.17,.96,h),h
 @njit(fastmath=True)
 def stars(dx,dy,dz):
     s=0.
@@ -27,7 +38,9 @@ def stars(dx,dy,dz):
 @njit(fastmath=True)
 def aurora(x,y,z,h,t,ax):
     """emission at a point (unit sphere coords) at altitude h (m); oval around magnetic pole ax"""
-    m=math.acos(min(1.,max(-1.,x*ax[0]+y*ax[1]+z*ax[2])))*57.29578;w=fbm(x*7+t*.02,y*7,z*7,4)*3.6+fbm(x*26,y*26-t*.05,z*26,3)*.75;r=g=b=0.
+    m=math.acos(min(1.,max(-1.,x*ax[0]+y*ax[1]+z*ax[2])))*57.29578
+    if m<12. or m>31.: return 0.,0.,0.
+    w=fbm(x*7+t*.02,y*7,z*7,4)*3.6+fbm(x*26,y*26-t*.05,z*26,3)*.75;r=g=b=0.
     for k in range(3):
         c=19.6+k*1.5+w*(1+.25*k);d=(m-c)/(.16+.10*k);e=math.exp(-d*d)*(1.,.6,.35)[k]
         if e<.004: continue
@@ -36,8 +49,8 @@ def aurora(x,y,z,h,t,ax):
         r+=e*(gr*.09+rd*.8+bl*.7);g+=e*(gr*1.+rd*.12);b+=e*(gr*.36+rd*.75+bl*.6)
     return r,g,b
 @njit(parallel=True,fastmath=True)
-def render(H,W,ss,cam,R,tanx,tany,sun,L,E,day,box,wd,night,cl,lin,ngain,sgain,ag,ax,t,seed):
-    o=np.zeros((H,W,3),F);r0=math.sqrt(cam[0]**2+cam[1]**2+cam[2]**2)
+def render(H,W,ss,cam,R,tanx,tany,sun,L,E,day,box,wd,night,cl,lin,ngain,sgain,ag,ax,t,seed,air):
+    o=np.zeros((H,W,3),F);r0=math.sqrt(cam[0]**2+cam[1]**2+cam[2]**2);pxa=2*tanx/W
     for j in prange(H):
         for i in range(W):
             for q in range(ss*ss):
@@ -51,13 +64,14 @@ def render(H,W,ss,cam,R,tanx,tany,sun,L,E,day,box,wd,night,cl,lin,ngain,sgain,ag
                     ms=x*sun[0]+y*sun[1]+z*sun[2];u=(lon-box[0])/(box[1]-box[0]);v=(box[3]-lat)/(box[3]-box[2])
                     if 0<u<1 and 0<v<1: p0=tx(day,u,v,0,lin);p1=tx(day,u,v,1,lin);p2=tx(day,u,v,2,lin)
                     else: uu=lon/360+.5;vv=.5-lat/180;p0=tx(wd,uu,vv,0,lin);p1=tx(wd,uu,vv,1,lin);p2=tx(wd,uu,vv,2,lin)
-                    oc=sst(.004,.022,p2-p0*1.02)
+                    oc=sst(.004,.022,p2-p0*1.02);lod0=min(10,max(3,int(1.+math.log(1./(38.*tf*pxa/max(.06,-(x*dx+y*dy+z*dz))/RG))*1.442695)))
                     lum=.3*p0+.6*p1+.1*p2;k0=max(0.,lum+(p0-lum)*1.35)*1.25;k1=max(0.,lum+(p1-lum)*1.25)*1.2;k2=max(0.,lum+(p2-lum)*1.2)*1.12
                     k0=k0*(1-oc)+oc*min(k0,.02)*.5;k1=k1*(1-oc)+oc*(.004+min(k1,.06)*.75);k2=k2*(1-oc)+oc*(.014+min(k2,.12)*.85)
+                    if lod0>5: dn=1+(1-oc)*(.55*fbm(x*420,y*420,z*420,lod0-3,.62)+.30*fbm(x*90,y*90,z*90,4));k0*=dn;k1*=dn;k2*=dn
                     # tangent-plane sun direction for cloud relief + shadows
-                    sx=sun[0]-x*ms;sy=sun[1]-y*ms;sz=sun[2]-z*ms;sl=math.sqrt(sx*sx+sy*sy+sz*sz)+1e-6;st=min(6.,1/max(ms,.03));cc=cloud(cl,lin,x,y,z,6);e1=.0011;ch=cloud(cl,lin,x+sx/sl*e1,y+sy/sl*e1,z+sz/sl*e1,6);e2=.0010*st;cs=cloud(cl,lin,x+sx/sl*e2,y+sy/sl*e2,z+sz/sl*e2,5)
-                    day_=max(0.,ms);cr=min(1.8,max(.25,1+(cc-ch)*3.2*min(2.5,st*.6)))
-                    hx=sun[0]-dx;hy=sun[1]-dy;hz=sun[2]-dz;hl=math.sqrt(hx*hx+hy*hy+hz*hz);nh=max(0.,(x*hx+y*hy+z*hz)/hl);nv=max(.02,-(x*dx+y*dy+z*dz));fr=.02+.98*(1-nv)**5;gl=nh**420*7.*fr/(4*nv)*2.2*oc
+                    sx=sun[0]-x*ms;sy=sun[1]-y*ms;sz=sun[2]-z*ms;sl=math.sqrt(sx*sx+sy*sy+sz*sz)+1e-6;st=min(6.,1/max(ms,.03));fp=tf*pxa/max(.06,-(x*dx+y*dy+z*dz))/RG;lod=min(10,max(3,int(1.+math.log(1./(38.*fp))*1.442695)));cc,h0=cloud(cl,x,y,z,lod);e1=max(.0006,fp*1.5);_c,h1=cloud(cl,x+sx/sl*e1,y+sy/sl*e1,z+sz/sl*e1,lod);e2=.0010*st;cs,_h=cloud(cl,x+sx/sl*e2,y+sy/sl*e2,z+sz/sl*e2,max(3,lod-2))
+                    day_=max(0.,ms);cr=min(1.7,max(.22,1+math.tanh((h0-h1)*(.0011/e1)**.5*2.1*min(2.5,st*.6))*.95))*(.80+.22*min(1.2,h0))
+                    hx=sun[0]-dx;hy=sun[1]-dy;hz=sun[2]-dz;hl=math.sqrt(hx*hx+hy*hy+hz*hz);nh=max(0.,(x*hx+y*hy+z*hz)/hl);nv=max(.02,-(x*dx+y*dy+z*dz));fr=.02+.98*(1-nv)**5;gl=(nh**700*1.5+nh**110*.36)*(1+.35*fbm(x*60,y*60,z*60,3))*fr/(4*nv)*2.2*oc;gl=gl/(1+gl*.9)
                     nx=tx(night,lon/360+.5,.5-lat/180,0,lin);ny=tx(night,lon/360+.5,.5-lat/180,1,lin)
                     dk=sst(.02,-.10,ms);nl=max(0.,nx-.012)*dk*ngain*(1-cc*.75)
                     if nl>0: nl*=max(0.,.25+3.2*max(0.,fbm(x*900,y*900,z*900,3))+1.6*max(0.,pn(x*2600,y*2600,z*2600)))
@@ -74,6 +88,8 @@ def render(H,W,ss,cam,R,tanx,tany,sun,L,E,day,box,wd,night,cl,lin,ngain,sgain,ag
                     ox=cam[0]+dx*tn;oy=cam[1]+dy*tn;oz=cam[2]+dz*tn;ns=20 if hit else 28
                     # uniform steps matter at the limb: reuse scatter piecewise from both ends of the tangent point
                     if hit: G=scatter(L,ox+dx*(tf-tn),oy+dy*(tf-tn),oz+dz*(tf-tn),-dx,-dy,-dz,sun[0],sun[1],sun[2],tf-tn,1.,ns,-.78)
+                    if hit: # light travels surface->camera; looking down, less haze veils the ground
+                        hz_=1-air*sst(.10,.50,nv);G=(G[0]*hz_,G[1]*hz_,G[2]*hz_,G[3],G[4],G[5])
                     if hit: # light travels surface->camera: transmittance symmetric, inscatter re-weighted
                         c0=c0*G[3]+G[0]*E*(.35+.65*G[3]);c1=c1*G[4]+G[1]*E*(.35+.65*G[4]);c2=c2*G[5]+G[2]*E*(.35+.65*G[5])
                     else:
@@ -109,4 +125,4 @@ class Orbit:
     def __init__(s):
         r=lambda n: cv2.imread(f'{ROOT}/data/{n}',1)[:,:,::-1].copy(); s.day=r('earth_asia.jpg'); s.wd=r('earth_world.jpg'); s.night=r('night.jpg'); s.cl=r('clouds.jpg')[:,:,:1].copy(); s.L=nm.trans_lut(1.)
     def frame(s,P,H,W,ss,seed=0):
-        th=S.SENS/2/P['lens']; return render(H,W,ss,P['pos'],P['R'],th,th*H/W,P['sun'],s.L,20.,s.day,np.array([60.,130.,-5.,55.]),s.wd,s.night,s.cl,LIN,P.get('night',2.),P.get('stars',.5),P.get('aur',0.),ll(80.7,-72.7),P.get('t',0.),seed)
+        th=S.SENS/2/P['lens']; return render(H,W,ss,P['pos'],P['R'],th,th*H/W,P['sun'],s.L,20.,s.day,np.array([60.,130.,-5.,55.]),s.wd,s.night,s.cl,LIN,P.get('night',2.),P.get('stars',.5),P.get('aur',0.),ll(80.7,-72.7),P.get('t',0.),seed,P.get('air',.42))
