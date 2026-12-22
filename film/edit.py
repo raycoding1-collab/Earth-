@@ -178,8 +178,8 @@ def grade(x,con,sat):
 @functools.lru_cache(4)
 def vign(H,W): yy,xx=np.mgrid[0:H,0:W]; r=np.hypot((xx/W-.5)*1.0,(yy/H-.5)*.62); return (1-.20*sst(.30,.68,r)).astype('f4')[...,None]
 def grain(y,f):
-    """film grain: luminance-weighted, slightly soft, new every frame; doubles as dither against banding"""
-    H,W=y.shape[:2]; r=np.random.RandomState(f*7919%2**31); g=r.standard_normal((H,W)).astype('f4'); k=W/1920.; g=cv2.GaussianBlur(g,(0,0),.62*k) if k>.8 else g; g/=g.std()+1e-6; l=y.mean(2); a=.0105*(.45+1.1*np.sqrt(np.clip(l,0,1))*(1-np.clip(l,0,1))**.7+.0); c=r.standard_normal((H,W,3)).astype('f4')*.0016; return np.clip(y+(g*a)[...,None]+c,0,1)
+    """no visible grain: only a dither of under half an 8-bit step, so smooth skies stay perfectly still without banding"""
+    r=np.random.RandomState(f*7919%2**31); n=r.random_sample(y.shape[:2]).astype('f4')+r.random_sample(y.shape[:2]).astype('f4')-1; return np.clip(y+(n*(.9/255))[...,None],0,1)
 # ---------------------------------------------------------------- titles
 from PIL import Image, ImageDraw, ImageFont
 def font(n,s): return ImageFont.truetype(f'{ROOT}/data/fonts/{n}.ttf',s)

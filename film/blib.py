@@ -7,7 +7,7 @@ def init(scale=1.,spp=64,noise=.02,bounces=(4,2,2,2,8)):
     bpy.ops.wm.read_factory_settings(use_empty=True); s=C.scene; r=s.render; r.engine='CYCLES'; c=s.cycles; c.device='CPU'
     r.resolution_x,r.resolution_y=S.W,S.H; r.resolution_percentage=int(round(scale*100)); r.fps=S.FPS
     c.samples=spp; c.use_adaptive_sampling=True; c.adaptive_threshold=noise; c.adaptive_min_samples=max(8,spp//4); c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.denoising_input_passes='RGB_ALBEDO_NORMAL'
-    try: c.denoising_prefilter='FAST'; c.denoising_quality='HIGH'
+    try: c.denoising_prefilter='ACCURATE'; c.denoising_quality='HIGH'
     except Exception: pass
     c.max_bounces,c.diffuse_bounces,c.glossy_bounces,c.transmission_bounces,c.transparent_max_bounces=bounces
     c.caustics_reflective=c.caustics_refractive=False; c.sample_clamp_indirect=6; c.sample_clamp_direct=40; c.blur_glossy=.6; c.use_light_tree=False
