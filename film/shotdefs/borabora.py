@@ -35,6 +35,6 @@ def build(b,fr):
         uv=n('ShaderNodeMapping',{'Vector':P,'Location':(.5,.5,0),'Scale':(1/16000,1/16000,1)}); t=n('ShaderNodeTexImage',{0:uv.outputs[0]},image=im,interpolation='Cubic',extension='EXTEND').outputs[0]; s=n('ShaderNodeSeparateColor',{0:t}); sh=n('ShaderNodeMapRange',{0:s.outputs[1],1:.10,2:.42}).outputs[0]
         a=n('ShaderNodeMapRange',{0:n.noise(P,.030,6,.62),1:.53,2:.66}).outputs[0]; ca=n('ShaderNodeTexVoronoi',{'Vector':n.vm('ADD',P,n.vm('SCALE',n.noise(P,.12,3,.5,out=1),scale=9.)),'Scale':.16},feature='SMOOTH_F1').outputs[0]; dk=n.m('MULTIPLY',n.m('MULTIPLY',a,.52),sh); c=n.mix(dk,t,(.035,.12,.10)); return n.mix(1.,c,n.mix(sh,(1,1,1),n.ramp(ca,[(.0,(.86,.9,.9)),(.5,(1,1,1)),(1.,(1.3,1.22,1.18))])),'MULTIPLY')
     b.water('L',col,[(.045,.30,.35),(.22,.075,.7),(.9,.02,1.3)],60000,0.,(0,0),.06,.9)
-VOL=dict(kind=2,z0=980.,z1=1750.,sig=.011,L=1750.,cov=.325,steps=70,Ld=420.,far=30000.,wind=(-16.,3.),haze=1/70e3,amb=.8,abot=.4,g=.6,sung=.72)
+VOL=dict(kind=2,z0=980.,z1=1750.,sig=.011,L=1750.,cov=.285,hole=(-4350.,-7780.,1780.,-2500.,-5220.,800.,430.),steps=70,Ld=420.,far=30000.,wind=(-16.,3.),haze=1/70e3,amb=.72,abot=.4,g=.6,sung=.56)
 def skyfx(c,bg,R,tx,ty,H,W,t):
     import vol; return vol.cirrus(bg,R,tx,ty,np.array(c.J['dir']),np.array(c.J['sun']),t,.28,.42,(2.2,1.6),31.)

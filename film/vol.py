@@ -6,7 +6,10 @@ F=np.float32
 @njit(fastmath=True)
 def dens(kind,t,x,y,z,P,time,hi):
     """P: z0,z1,L,cov,wx,wy,extra0,extra1"""
-    z0,z1,L,cov=P[0],P[1],P[2],P[3];x+=P[4]*time;y+=P[5]*time
+    z0,z1,L,cov=P[0],P[1],P[2],P[3];ho=0.
+    if P.shape[0]>8:   # flight corridor: cloud is eroded, not cut, around the camera's path
+        ax,ay,az=P[11]-P[8],P[12]-P[9],P[13]-P[10];q=((x-P[8])*ax+(y-P[9])*ay+(z-P[10])*az)/(ax*ax+ay*ay+az*az);q=min(1.,max(-.3,q));r=math.sqrt((x-P[8]-q*ax)**2+(y-P[9]-q*ay)**2+((z-P[10]-q*az)*1.25)**2)+(s3(t,x/900.,y/900.,z/900.,0)-.49)*900.;ho=1-sst(P[14]*.55,P[14]*1.7,r)
+    x+=P[4]*time;y+=P[5]*time
     if kind==0:      # sea of cloud: billowing top surface
         lo=s3(t,x/(L*3.1),y/(L*3.1),.31,0)-.49;zt=z1+P[6]*lo*4.;h=(z-z0)/(zt-z0)
         if h>1.35 or h<0: return 0.
@@ -22,7 +25,7 @@ def dens(kind,t,x,y,z,P,time,hi):
     if kind==2:      # cumulus field
         h=(z-z0)/(z1-z0)
         if h>1 or h<0: return 0.
-        lo=s3(t,x/(L*2.7),y/(L*2.7),.77,0)-.49;b=s3(t,x/L,y/L,z/L+.1,0)-.49;d=(b*5+lo*6.+cov*2-1)-h*h*1.1-max(0.,.08-h)*9
+        lo=s3(t,x/(L*2.7),y/(L*2.7),.77,0)-.49;b=s3(t,x/L,y/L,z/L+.1,0)-.49;d=(b*5+lo*6.+cov*2-1)-h*h*1.1-max(0.,.08-h)*9-ho*3.2
         if d<=0: return 0.
         if hi: d-=s3(t,x/(L*.23),y/(L*.23),z/(L*.23),1)*.75*(1-.5*h)
         return min(1.,max(0.,d*2.2))
