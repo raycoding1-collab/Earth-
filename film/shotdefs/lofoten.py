@@ -33,13 +33,13 @@ def prep():
     from scipy import ndimage as nd
     os.makedirs(D,exist_ok=True); d=terr.Dem('lofoten',.6,2.); c=cam(8.)[0]
     x,y=terr.polar((4350,1430),196,330,14,13000,2600,3000,1.); z=d.z(x,y); sl=d.slope(x,y); X,Y=x*1.,y*1.; sea=nd.gaussian_filter((d.h>SEA+.6).astype('f4'),.7); u,v=d.uv(x,y); l=nm.bicubic(sea[:,:,None],u,v)[:,0].reshape(x.shape)
-    k=np.clip(sl*1.2-.4,0,1.1); rg=nm.ridged_a(X/210,Y/210,z/420,6,.55); z=z+k*(rg-.35)*46+nm.fbm_a(X/20,Y/20,X*0,6)*2.6*np.clip((l-.4)*2,0,1); z=np.where(l<.5,SEA-3+l*5.,np.maximum(z,SEA+(l-.5)*3.)); n=terr.normals(x,y,z); nz=n[...,2]; det=nm.fbm_a(X/70,Y/70,z/70,6)
-    snow=np.clip((nz-.52+det*.34)*4.5,0,1)*np.clip((z-SEA-1.2)/3.,0,1); rock=np.array([.075,.075,.08])*(1+.5*det[...,None]); terr.save(D+'/t',x,y,z,rock,snow); (v,f,c2),(wv,wf,wc)=houses(d); np.savez(D+'/h.npz',v=v,f=f,c=c2,wv=wv,wf=wf,wc=wc)
+    k=np.clip(sl*1.2-.4,0,1.1); rg=nm.ridged_a(X/210,Y/210,z/420,6,.55); cg=nm.ridged_a(X/80,Y/80,z/520,5,.55); z=z+k*((rg-.35)*46+(cg-.42)*17)+nm.fbm_a(X/20,Y/20,X*0,6)*2.6*np.clip((l-.4)*2,0,1); z=np.where(l<.5,SEA-3+l*5.,np.maximum(z,SEA+(l-.5)*3.)); n=terr.normals(x,y,z); nz=n[...,2]; det=nm.fbm_a(X/70,Y/70,z/70,6)
+    gl=np.clip((.40-cg)*3.5,0,1)*k; snow=np.clip((nz-.53+det*.12+gl*.22+nm.fbm_a(X/420,Y/420,X*0+6,3)*.20)*4.3,0,1); low=np.clip((150-(z-SEA))/70,0,1)*np.clip((.95-sl)*3.5,0,1); snow=np.maximum(snow,low*(.74+.30*nm.fbm_a(X/9,Y/9,X*0+2,5)))*np.clip((z-SEA-1.2)/3.,0,1); rock=np.array([.075,.075,.08])*(1+.5*det[...,None]); terr.save(D+'/t',x,y,z,rock,snow); (v,f,c2),(wv,wf,wc)=houses(d); np.savez(D+'/h.npz',v=v,f=f,c=c2,wv=wv,wf=wf,wc=wc)
     import json,skyio; json.dump(dict(dir=nm.sun_dir(*MOON).tolist(),sun=[.50,.66,1.0]),open(D+'/sky.json','w')); o=dome(8.,256,512); np.save(D+'/sky.npy',np.zeros((1024,1024,3),'f4')+np.array([.004,.007,.013],'f4')); h=np.zeros((256,512,3),'f4')+o[118:127].mean((0,1)); skyio.wexr(D+'/haze.exr',h); skyio.wexr(D+'/world.exr',o[:,::-1])
 def prepframe(f):
     import skyio; skyio.wexr(D+f'/w{f:04d}.exr',dome(f/24.,1024,2048,.0)[:,::-1])
 def build(b,fr):
-    import json; J=json.load(open(D+'/sky.json')); b.set_fog(D+'/haze.exr',[(1/26e3,900.,SEA)],(.8,1.,1.3)); b.world(D+'/world.exr'); b.sun(J['dir'],J['sun'],.6); b.load_grid('T',D+'/t',b.mat('T',b.rocksnow(2.2,.7,(.80,.85,.92)))); h=np.load(D+'/h.npz')
+    import json; J=json.load(open(D+'/sky.json')); b.set_fog(D+'/haze.exr',[(1/26e3,900.,SEA)],(.8,1.,1.3)); b.world(D+'/world.exr'); b.sun(J['dir'],J['sun'],.6); b.load_grid('T',D+'/t',b.mat('T',b.alpine(1.15,.7,.05,(.80,.85,.92),1.,.6))); h=np.load(D+'/h.npz')
     b.mesh('H',h['v'],h['f'],h['c'],b.mat('H',lambda n:b.bsdf(n,n('ShaderNodeVertexColor',layer_name='Col').outputs[0],.7)),False); b.mesh('W',h['wv'],h['wf'],h['wc'],b.mat('W',lambda n:n('ShaderNodeEmission',{0:n('ShaderNodeVertexColor',layer_name='Col').outputs[0],1:7.}),True,True),False)
     b.water('L',lambda n,P:n.ramp(n.noise(P,.01,2,.5),[(.3,(.002,.006,.010)),(.7,(.004,.010,.014))]),[(.22,.075,.35),(1.1,.02,.9),(.045,.16,.15)],16000,SEA,(0,0),.05,.75)
 def frame(b,f):
