@@ -1,0 +1,29 @@
+name: proxy
+on:
+  push:
+    paths: ['render/proxy.json']
+permissions: {contents: write, actions: read}
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs: {m: '${{ steps.a.outputs.m }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - id: a
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          gh release view proxies >/dev/null 2>&1 || gh release create proxies --prerelease --title "Edit proxies (working files)" --notes "Half-size frames used while editing. Temporary."
+          echo "m=$(jq -c . render/proxy.json)" >> "$GITHUB_OUTPUT"
+  proxy:
+    needs: list
+    runs-on: ubuntu-24.04
+    strategy: {fail-fast: false, matrix: {q: '${{ fromJson(needs.list.outputs.m) }}'}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {run-id: '${{ matrix.q.run }}', pattern: '${{ matrix.q.pattern }}', github-token: '${{ github.token }}', path: in}
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          pip install -q numpy opencv-python-headless OpenEXR
+          for d in in/fr-*; do n=$(basename $d); rm -rf px; python3 film/proxy.py $d px; tar -cf px-${n#fr-}.tar -C px .; done
+          for i in 1 2 3 4; do gh release upload proxies px-*.tar --clobber && break; sleep $((i*7)); done

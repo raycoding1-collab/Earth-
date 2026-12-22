@@ -77,7 +77,7 @@ def fog(n,shader):
     for rho,H,z0 in FOG['layers']:
         a=n.m('ADD',n.m('DIVIDE',n.m('SUBTRACT',sp,sc),H),.0011); b=n.m('EXPONENT',n.m('DIVIDE',n.m('SUBTRACT',z0,sc),H)); f=n.m('DIVIDE',n.m('SUBTRACT',1.,n.m('EXPONENT',n.m('MULTIPLY',a,-1.))),a)
         tau=n.m('MULTIPLY_ADD',n.m('MULTIPLY',L,rho),n.m('MULTIPLY',b,f),tau)
-    dn=n.vm('NORMALIZE',d); s=n('ShaderNodeSeparateXYZ',{0:dn}); v=n('ShaderNodeCombineXYZ',{0:s.outputs[0],1:s.outputs[1],2:n.m('MAXIMUM',s.outputs[2],.012)}); sky=n('ShaderNodeTexEnvironment',{0:v},image=FOG['img'],interpolation='Linear').outputs[0]
+    dn=n.vm('NORMALIZE',d); s=n('ShaderNodeSeparateXYZ',{0:dn}); v=n('ShaderNodeCombineXYZ',{0:s.outputs[0],1:s.outputs[1],2:n.m('MAXIMUM',s.outputs[2],FOG.get('zmin',.012))}); sky=n('ShaderNodeTexEnvironment',{0:v},image=FOG['img'],interpolation='Linear').outputs[0]
     t=[n.m('EXPONENT',n.m('MULTIPLY',tau,-b)) for b in FOG['beta']]; ta=t[1]; q=n.m('MAXIMUM',n.m('SUBTRACT',1.,ta),1e-4)
     k=n('ShaderNodeCombineColor',{i:n.m('DIVIDE',n.m('SUBTRACT',1.,t[i]),q) for i in range(3)}).outputs[0]
     em=n('ShaderNodeEmission',{0:n.mix(1.,sky,k,'MULTIPLY')}); lp=n('ShaderNodeLightPath'); vis=n.m('MAXIMUM',lp.outputs['Is Camera Ray'],n.m('MAXIMUM',lp.outputs['Is Glossy Ray'],lp.outputs['Is Transmission Ray']))
