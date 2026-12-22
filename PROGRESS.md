@@ -1,17 +1,8 @@
-# Progress: ONE DAY ON EARTH
+# Progress
 
-A ~3 min film that follows one day of light around the planet. 1920x804, 24 fps.
-Cycles renders surfaces; `film/vol.py` adds clouds/mist/shafts against the depth buffer; `film/orbit.py` renders the space shots.
+Film: "One Day on Earth", 181.5 s (4356 frames), 1920x804, 24 fps.
 
-Order: dawn (orbit) > everest > zhangjiajie > fuji > moraine > borabora > reef (underwater) > canyon > dunes > uyuni > lofoten (aurora) > home (orbit)
+Final versions of each shot (artifact names are `fr-<shot>-<start>-v<version>`):
+dawn v2, everest v2, zhangjiajie v1, fuji v1, moraine v3, borabora v2, reef v1, canyon v3, dunes v1, uyuni v3, lofoten v2, home v2.
 
-Workflow: tune a shot with `film/t.sh`, approve full-size crops, add it to `render/queue.json`, push. Each push renders those shots on 20 machines.
-Artifacts are `fr-<shot>-<first frame>-v<version>` (linear EXR). Then `film/edit.py` assembles, grades, scores and encodes.
-
-| shot | state |
-|---|---|
-| everest | rendering v1 |
-| dawn, home | rendering v1 |
-| borabora, canyon, moraine | rendering v1 |
-| lofoten, dunes, uyuni | rendering v1 |
-| zhangjiajie, fuji, reef | building |
+To finish: when every shot is complete, copy `render/final.example.json` to `render/final.json` with the right run ids and push.
