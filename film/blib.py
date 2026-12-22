@@ -153,6 +153,15 @@ def alpine(k=1.,bed=1.,tilt=.1,snowcol=(.86,.89,.94),bump=1.,ledge=.9,near=None)
         if near: rp=n.m('MULTIPLY_ADD',n.noise(n.vm('MULTIPLY',W,(.10,.62,.3)),1.,6,.62),1.5,n.m('MULTIPLY',n.noise(G,1.9,4,.6),.16)); h=n.m('ADD',h,n.m('MULTIPLY',n.m('MULTIPLY',rp,w),s))
         bp=n('ShaderNodeBump',{'Height':h,'Distance':bump/k,'Strength':.92}); return bsdf(n,c,n.m('MULTIPLY_ADD',s,-.3,.92),bp.outputs[0],.2)
     return m
+def basalt(k=1.,bump=1.):
+    """old volcanic plug: vertical flutes and joints, faint lava benches, dark water stains and moss in the cracks"""
+    def m(n):
+        a=n('ShaderNodeVertexColor',layer_name='Col').outputs[0]; g=n('ShaderNodeNewGeometry'); P=n.vm('SCALE',g.outputs['Position'],scale=k); nz=n('ShaderNodeSeparateXYZ',{0:g.outputs['Normal']}).outputs[2]; st=n('ShaderNodeMapRange',{0:nz,1:.80,2:.55},interpolation_type='SMOOTHSTEP').outputs[0]
+        W=n.vm('ADD',P,n.vm('SCALE',n.noise(P,.012,6,.6,out=1),scale=30.)); v=n.noise(n.vm('MULTIPLY',W,(.026,.026,.0042)),1.,11,.70); j=n.noise(n.vm('MULTIPLY',W,(.085,.085,.011)),1.,8,.72); L=n.noise(n.vm('MULTIPLY',W,(.0025,.0025,.034)),1.,9,.70); f=n.noise(P,.16,8,.70); q=n.noise(P,.0105,9,.68)
+        r=n.mix(1.,a,n.ramp(v,[(.32,(.26,.26,.28)),(.46,(.80,.78,.77)),(.56,(1.22,1.15,1.06)),(.72,(1.75,1.60,1.42))]),'MULTIPLY'); r=n.mix(.8,r,n.mix(1.,r,n.ramp(L,[(.34,(.62,.61,.62)),(.5,(1.,1.,1.)),(.64,(1.38,1.32,1.24))]),'MULTIPLY')); r=n.mix(1.,r,n.ramp(j,[(.33,(.50,.50,.52)),(.47,(.96,.95,.95)),(.66,(1.34,1.29,1.22))]),'MULTIPLY'); r=n.mix(1.,r,n.ramp(f,[(.30,(.62,.62,.63)),(.5,(1,1,1)),(.70,(1.42,1.38,1.32))]),'MULTIPLY')
+        ms=n('ShaderNodeMapRange',{0:n.m('ADD',q,n.m('MULTIPLY',n.m('SUBTRACT',.5,v),.9)),1:.53,2:.63},interpolation_type='SMOOTHSTEP').outputs[0]; r=n.mix(n.m('MULTIPLY',ms,.85),r,n.mix(f,(.020,.034,.012),(.060,.082,.026)))
+        c=n.mix(st,n.mix(1.,a,n.ramp(n.noise(P,.52,6,.72),[(.30,(.45,.45,.47)),(.5,(1,1,1)),(.70,(1.7,1.6,1.45))]),'MULTIPLY'),r); h=n.m('MULTIPLY_ADD',v,1.,n.m('MULTIPLY_ADD',L,.45,n.m('MULTIPLY_ADD',j,.34,n.m('MULTIPLY',f,.16)))); bp=n('ShaderNodeBump',{'Height':h,'Distance':n.m('MULTIPLY',n.m('MULTIPLY_ADD',st,46.,4.),bump/k),'Strength':.9}); return bsdf(n,c,.88,bp.outputs[0],.25)
+    return m
 def rocksnow(P_scale=1.,bump=1.,snowcol=(.87,.895,.94),rock_var=((.45,.45,.47),(1.7,1.6,1.45)),tex=True):
     """Col.rgb = bare ground, Col.a = snow potential; the snow line itself is resolved per pixel in 3D noise"""
     def m(n):

@@ -6,7 +6,7 @@ permissions: {contents: write, actions: read}
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    outputs: {m: '${{ steps.p.outputs.m }}', n: '${{ steps.p.outputs.n }}', sc: '${{ steps.p.outputs.sc }}'}
+    outputs: {m: '${{ steps.p.outputs.m }}', n: '${{ steps.p.outputs.n }}', sc: '${{ steps.p.outputs.sc }}', kinds: '${{ steps.p.outputs.kinds }}'}
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -14,7 +14,7 @@ jobs:
           pip install -q numpy numba opencv-python-headless pillow
           python3 -c "
           import sys,json; sys.path.insert(0,'film'); import edit as E
-          k=20; n=E.NF; b=[round(i*n/k) for i in range(k+1)]; print('m='+json.dumps([dict(i=f'{i:02d}',a=b[i],b=b[i+1]-1) for i in range(k)])); print('n=%d'%n); print('sc=%s'%json.load(open('render/final.json')).get('scale',1.0))" >> "$GITHUB_OUTPUT"
+          k=20; n=E.NF; b=[round(i*n/k) for i in range(k+1)]; print('m='+json.dumps([dict(i=f'{i:02d}',a=b[i],b=b[i+1]-1) for i in range(k)])); print('n=%d'%n); c=json.load(open('render/final.json')).get('scale',1.0); print('sc=%s'%c); print('kinds='+json.dumps(['best','share']+(['small4k'] if c>1 else [])))" >> "$GITHUB_OUTPUT"
   slice:
     needs: plan
     runs-on: ubuntu-24.04
@@ -41,9 +41,10 @@ jobs:
     needs: [plan, slice]
     runs-on: ubuntu-24.04
     timeout-minutes: 300
-    strategy: {fail-fast: false, matrix: {kind: [best, share]}}
+    strategy: {fail-fast: false, matrix: {kind: '${{ fromJson(needs.plan.outputs.kinds) }}'}}
     name: 'master ${{ matrix.kind }}'
     steps:
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc; df -h . | tail -1
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: {pattern: 'cut-*', path: cut, merge-multiple: true}
@@ -56,6 +57,10 @@ jobs:
           if [ $KIND = best ]; then
             if [ $SC = 1.0 ]; then F=One_Day_on_Earth_MASTER.mp4; M=60M; else F=One_Day_on_Earth_4K.mp4; M=75M; fi
             ffmpeg -y -loglevel error "${IN[@]}" "${V[@]}" -c:v libx264 -preset slow -profile:v high -crf 16 -maxrate $M -bufsize 110M -pix_fmt yuv420p -x264-params aq-mode=3:deblock=-1,-1 -c:a aac -b:a 320k $F
+          elif [ $KIND = small4k ]; then
+            F=One_Day_on_Earth_4K_small.mp4; X="aq-mode=3:rc-lookahead=40:vbv-maxrate=14000:vbv-bufsize=20000:log-level=error"
+            ffmpeg -y -loglevel error -f concat -safe 0 -i l.txt -c:v libx265 -preset medium -b:v 3900k -pix_fmt yuv420p10le -x265-params "pass=1:$X" -an -f null /dev/null
+            ffmpeg -y -loglevel error "${IN[@]}" "${V[@]}" -c:v libx265 -preset medium -tag:v hvc1 -b:v 3900k -pix_fmt yuv420p10le -x265-params "pass=2:$X" -c:a aac -b:a 224k $F
           else
             F=One_Day_on_Earth.mp4; S=(-vf 'scale=1920:804:flags=lanczos+accurate_rnd+full_chroma_int')
             ffmpeg -y -loglevel error -f concat -safe 0 -i l.txt "${S[@]}" -c:v libx264 -preset slower -b:v 3900k -maxrate 12M -bufsize 18M -pix_fmt yuv420p -x264-params aq-mode=3 -pass 1 -an -f null /dev/null

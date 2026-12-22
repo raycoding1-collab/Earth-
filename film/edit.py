@@ -243,7 +243,7 @@ if __name__=='__main__':
         while len(I)%cols: I.append(np.zeros_like(I[0]))
         cv2.imwrite(out,np.vstack([np.hstack(I[i:i+cols]) for i in range(0,len(I),cols)]),[1,90])
     if m=='frames':
-        a,b,out=int(sys.argv[3]),int(sys.argv[4]),sys.argv[5]; sc=float(sys.argv[6]) if len(sys.argv)>6 else 1.; W,H=int(S.W*sc)//2*2,int(S.H*sc)//2*2; src=Src(d,W,H,'--loose' in sys.argv); enc=['-c:v','libx264','-preset','veryfast','-crf','21','-pix_fmt','yuv420p'] if '--draft' in sys.argv else ['-c:v','libx264','-preset','veryfast','-qp','9','-pix_fmt','yuv422p10le']
+        a,b,out=int(sys.argv[3]),int(sys.argv[4]),sys.argv[5]; sc=float(sys.argv[6]) if len(sys.argv)>6 else 1.; W,H=int(S.W*sc)//2*2,int(S.H*sc)//2*2; src=Src(d,W,H,'--loose' in sys.argv); enc=['-c:v','libx264','-preset','veryfast','-crf','21','-pix_fmt','yuv420p'] if '--draft' in sys.argv else ['-c:v','libx264','-preset','veryfast','-qp','9' if W<3000 else '11','-pix_fmt','yuv422p10le']
         cs=['-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709']; w=writer(out,W,H,cs+enc)
         for f in range(a,b+1): w.stdin.write((frame(src,f)*65535+.5).astype('<u2').tobytes())
         w.stdin.close(); sys.exit(w.wait())
