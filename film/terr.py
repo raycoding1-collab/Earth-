@@ -14,12 +14,13 @@ class Dem:
     def slope(s,x,y): u,v=s.uv(x,y); return nm.bicubic(s.sl[:,:,None],u.astype('float64'),v.astype('float64'))[:,0].reshape(x.shape)
     def shadow(s,sun,soft=0):
         """height below which a point sits in terrain shadow for this sun"""
-        k=np.hypot(sun[0],sun[1]); dx,dy=sun[0]/k,sun[1]/k; tan=sun[2]/k; H=s.h.copy(); step=1.
-        n=int(min(s.ext/2,(s.h.max()-s.h.min())/max(tan,.02))/s.res); 
+        import cv2; q=3 if s.h.shape[0]>1500 else 1; full=s.h; h0=full.reshape(full.shape[0]//q,q,-1,q).max((1,3)) if q>1 and full.shape[0]%q==0 else cv2.resize(full,None,fx=1/q,fy=1/q,interpolation=cv2.INTER_AREA); res=s.ext/h0.shape[0]
+        k=np.hypot(sun[0],sun[1]); dx,dy=sun[0]/k,sun[1]/k; tan=sun[2]/k; H=h0.copy()
+        n=int(min(s.ext/2,(s.h.max()-s.h.min())/max(tan,.02))/res); 
         t=1.
         while t<n:
-            H=np.maximum(H,nd.shift(s.h,(dy*t,-dx*t),order=1,mode='constant',cval=-1e4,prefilter=False)-t*s.res*tan); t*=1.0+min(.04,2/t) if t>25 else 1; t+=1 if t<=25 else 0
-        return H
+            H=np.maximum(H,nd.shift(h0,(dy*t,-dx*t),order=1,mode='constant',cval=-1e4,prefilter=False)-t*res*tan); t*=1.0+min(.04,2/t) if t>25 else 1; t+=1 if t<=25 else 0
+        return cv2.resize(H,(full.shape[1],full.shape[0]),interpolation=cv2.INTER_LINEAR)
 def img_at(name,ext,x,y):
     import cv2; a=cv2.imread(f'{ROOT}/data/{name}',cv2.IMREAD_COLOR)[:,:,::-1].astype('float32')/255; a=np.where(a<.04045,a/12.92,((a+.055)/1.055)**2.4).astype('float32'); r=ext/a.shape[0]
     return nm.bicubic(a,((x+ext/2)/r-.5).astype('float64'),((ext/2-y)/r-.5).astype('float64')).reshape(x.shape+(3,))

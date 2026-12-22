@@ -4,7 +4,7 @@ import shots as S
 D=os.path.join(S.__file__.rsplit('/',1)[0],'..','cache','moraine'); SUN=(34.,93.); E0=20.; ZL=1887.
 def cam(t):
     u=t/14.; p=S.cr([(1400,1790,2015),(1130,1350,1996),(860,930,1968),(600,560,1935)],u)+S.drift(t,3,1.6); g=S.cr([(-300,-1500,2130),(-420,-1650,2110),(-480,-1700,2030),(-150,-1050,1860)],u); return p,S.look(p,g,.8*np.sin(t*.35)),24.
-SHOT=dict(name='moraine',dur=14.,cam=cam,spp=36,near=1.,ex=.58)
+SHOT=dict(name='moraine',dur=14.,cam=cam,spp=30,near=1.,ex=.58)
 def prep():
     import nm, terr, skyio
     from scipy import ndimage as nd

@@ -36,7 +36,7 @@ if __name__=='__main__':
         L=sorted(glob.glob(f'{out}/{shot}/*.raw.exr')); 
         for p in L:
             t=time.time(); f=int(os.path.basename(p)[:4]); o=c.frame(p,f)
-            if prev: cv2.imwrite(p.replace('.raw.exr','.jpg'),(tone(o,c.M.SHOT.get('ex',1.))[:,:,::-1]*255).astype('uint8'),[1,88])
+            if prev: cv2.imwrite(p.replace('.raw.exr','.jpg'),(tone(o*np.array(c.M.SHOT.get('gain',(1,1,1)),'f4'),c.M.SHOT.get('ex',1.))[:,:,::-1]*255).astype('uint8'),[1,88])
             else:
                 import OpenEXR; q=p.replace('.raw',''); OpenEXR.File({'compression':OpenEXR.DWAA_COMPRESSION,'type':OpenEXR.scanlineimage},{'RGB':np.ascontiguousarray(np.clip(o,0,6e4).astype('float16'))}).write(q+'.tmp'); os.rename(q+'.tmp',q); 
             if '--keep' not in sys.argv: os.remove(p)
