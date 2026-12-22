@@ -55,10 +55,10 @@ jobs:
           for f in $(ls cut/*.mkv | sort); do echo "file '$PWD/$f'"; done > l.txt; T=$(jq -r .tag render/final.json); IN=(-f concat -safe 0 -i l.txt -i audio/score.flac)
           V=(-map 0:v -map 1:a -r 24 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -metadata title='One Day on Earth')
           if [ $KIND = best ]; then
-            if [ $SC = 1.0 ]; then F=One_Day_on_Earth_MASTER.mp4; M=60M; else F=One_Day_on_Earth_4K.mp4; M=75M; fi
+            if [ $SC = 1.0 ]; then F=One_Day_on_Earth_MASTER.mp4; M=60M; elif [ $SC = 2.0 ]; then F=One_Day_on_Earth_4K.mp4; M=75M; else F=One_Day_on_Earth_2.5K.mp4; M=60M; fi
             ffmpeg -y -loglevel error "${IN[@]}" "${V[@]}" -c:v libx264 -preset slow -profile:v high -crf 16 -maxrate $M -bufsize 110M -pix_fmt yuv420p -x264-params aq-mode=3:deblock=-1,-1 -c:a aac -b:a 320k $F
           elif [ $KIND = small4k ]; then
-            F=One_Day_on_Earth_4K_small.mp4; X="aq-mode=3:rc-lookahead=40:vbv-maxrate=14000:vbv-bufsize=20000:log-level=error"
+            F=One_Day_on_Earth_$([ $SC = 2.0 ] && echo 4K || echo 2.5K)_small.mp4; X="aq-mode=3:rc-lookahead=40:vbv-maxrate=14000:vbv-bufsize=20000:log-level=error"
             ffmpeg -y -loglevel error -f concat -safe 0 -i l.txt -c:v libx265 -preset medium -b:v 3900k -pix_fmt yuv420p10le -x265-params "pass=1:$X" -an -f null /dev/null
             ffmpeg -y -loglevel error "${IN[@]}" "${V[@]}" -c:v libx265 -preset medium -tag:v hvc1 -b:v 3900k -pix_fmt yuv420p10le -x265-params "pass=2:$X" -c:a aac -b:a 224k $F
           else

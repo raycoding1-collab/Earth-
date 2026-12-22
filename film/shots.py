@@ -14,3 +14,4 @@ def look(pos,tgt,roll=0.):
     f=np.asarray(tgt,float)-pos; f/=np.linalg.norm(f); r=np.cross(f,[0,0,1.]); r/=np.linalg.norm(r); u=np.cross(r,f)
     c,s=np.cos(np.radians(roll)),np.sin(np.radians(roll)); r,u=r*c+u*s,u*c-r*s
     return np.stack([r,u,-f],1)          # columns = camera x,y,z (blender convention)
+def size(scale): return int(round(W*scale/2))*2,int(round(H*scale/2))*2   # 1.3333333 -> 2560x1072, 2 -> 3840x1608
