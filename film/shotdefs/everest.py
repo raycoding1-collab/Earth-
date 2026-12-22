@@ -25,6 +25,6 @@ def sky(nm):
 def build(b,fr):
     import json; J=json.load(open(D+'/sky.json')); b.set_fog(D+'/haze.exr',[(1/95e3,5000.,3000.)],(.7,1.,1.6)); b.world(D+'/world.exr'); b.sun(J['dir'],J['sun'])
     b.load_grid('T',D+'/t',b.mat('T',b.alpine(.40,1.,.10,ledge=.8)))
-VOL=dict(kind=0,amb=.62,sung=1.15,abot=.12,z0=3600.,z1=5250.,sig=.0065,L=5200.,steps=90,Ld=900.,ext=40000.,res=20.,far=30000.,wind=(14.,5.,0.),cov=.55,haze=1/95e3)
+VOL=dict(cq=2,kind=0,amb=.62,sung=1.15,abot=.12,z0=3600.,z1=5250.,sig=.0065,L=5200.,steps=90,Ld=900.,ext=40000.,res=20.,far=30000.,wind=(14.,5.,0.),cov=.55,haze=1/95e3)
 def skyfx(c,bg,R,tx,ty,H,W,t):
     import vol; return vol.cirrus(bg,R,tx,ty,np.array(c.J['dir']),np.array(c.J['sun']),t,.42,.55,(3.,1.2),5.)

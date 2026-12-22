@@ -10,6 +10,7 @@ def rexr(p):
     return np.stack([g('Combined.R'),g('Combined.G'),g('Combined.B')],-1).astype('float32'),g('Combined.A').astype('float32'),g('Depth.Z','Depth.V').astype('float32')
 def tone(x,ex=1.):
     x=np.maximum(x*ex,0); return np.clip((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0,1)**(1/2.2)
+CQ=4.   # finer cloud sampling: less than a tenth of the frame-to-frame noise
 class Ctx:
     def __init__(s,shot):
         s.M=importlib.import_module('shotdefs.'+shot); s.D=f'{ROOT}/cache/{shot}'; s.J=json.load(open(s.D+'/sky.json')) if os.path.exists(s.D+'/sky.json') else None; s.sky=np.load(s.D+'/sky.npy') if s.J else None; p=ROOT+'/cache/ctex.npy'
@@ -26,7 +27,7 @@ class Ctx:
         for V in (getattr(M,'VOL',None) and ([M.VOL] if isinstance(M.VOL,dict) else M.VOL)) or []:
             h,w=(H+1)//2,(W+1)//2; Zl=Z[:h*2:2,:w*2:2]; Zl=np.ascontiguousarray(Zl); sd=np.array(s.J['dir']); sc=np.array(s.J['sun'])*V.get('sung',1.); zen=s.sky[20:200].mean((0,1)).astype('float64'); hor=s.sky[490:508].mean((0,1)).astype('float64')
             am=(zen*.9+hor*.12)*V.get('amb',1.); ab=hor*V.get('abot',.35); P=np.array([V['z0'],V['z1'],V['L'],V['cov'],*V.get('wind',(0,0,0))[:2],V.get('rough',600.),0.,*V.get('hole',())])
-            lo=vol.march(V['kind'],s.t,p,R,tx,ty,Zl,sd,sc,am,ab,s.sh,np.array([V.get('ext',0.) if s.sh.shape[0]>2 else 0.,V.get('res',1.)]),P,V['sig'],V.get('steps',90),V.get('Ld',900.),V.get('far',3e4),V.get('haze',0.),s.sky,t,(f%16)*1.,V.get('g',.72))
+            lo=vol.march(V['kind'],s.t,p,R,tx,ty,Zl,sd,sc,am,ab,s.sh,np.array([V.get('ext',0.) if s.sh.shape[0]>2 else 0.,V.get('res',1.)]),P,V['sig'],int(V.get('steps',90)*V.get('cq',CQ)),V.get('Ld',900.),V.get('far',3e4),V.get('haze',0.),s.sky,t,(f%16)*1.,V.get('g',.72))
             v=cv2.GaussianBlur(vol.upsample(lo,Zl,Z),(0,0),.8*W/1920+.05); rgb=rgb*v[...,3:]+v[...,:3]
         if hasattr(M,'postfx'): rgb=M.postfx(s,rgb,a,Z,p,R,tx,ty,t)
         return rgb

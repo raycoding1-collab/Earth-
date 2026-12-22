@@ -46,7 +46,7 @@ jobs:
           if [ '${{ matrix.e }}' = nb ]; then python3 render_nb.py $S $A $B $O ${{ matrix.sc }}; else
             FRAMES="$(seq -s ' ' $A $B)" python3 prep.py $S; mkdir -p $O/$S
             python3 post.py $S $O --watch > post.log 2>&1 & P=$!
-            ~/blender/blender -b -P render.py -- $S $A $B 1 ${{ matrix.sc }} ${{ matrix.spp }} $O 2>&1 | grep -E 'FRAME|BUILD|Error|Traceback|line'
+            ~/blender/blender -b -P render.py -- $S $A $B 1 ${{ matrix.sc }} ${{ matrix.spp }} $O 2>&1 | grep --line-buffered -E 'FRAME|BUILD|Error|Traceback|line'
             touch $O/$S/DONE; wait $P; tail -2 post.log; rm $O/$S/DONE
           fi
           n=$(ls $O/$S/*.exr | wc -l); echo "frames $n"; du -sh $O; [ $n = $((B-A+1)) ]

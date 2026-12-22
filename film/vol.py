@@ -50,7 +50,7 @@ def march(kind,t,cam,R,tanx,tany,Z,sun,sc,am,ab,sh,shp,P,sig,steps,Ld,far,haze,s
                 ig=52.9829189*((.06711056*(i+5.588238*seed)+.00583715*(j+5.588238*seed))%1.);ig=ig%1.
                 span=t1-t0;tp=t0;ss=0.;az=(math.atan2(dy,dx)/math.pi+1)*.5*SW;hz=SH*.5-SH*.006
                 tt=t0;k=0;rel=.62/steps;mn=span/(steps*5.)*0+P[2]*.003;empty=0
-                while tt<t1 and k<1400:
+                while tt<t1 and k<24000:
                     ds=max(mn,(tt*rel))*(1. if empty<3 else 2.2);tj=tt+ds*ig
                     x=cam[0]+dx*tj;y=cam[1]+dy*tj;z=cam[2]+dz*tj;d=dens(kind,t,x,y,z,P,time,True);tt+=ds;k+=1
                     if tj>t1: break

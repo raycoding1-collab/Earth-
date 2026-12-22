@@ -38,6 +38,6 @@ def build(b,fr):
         a=n('ShaderNodeVertexColor',layer_name='Col').outputs[0]; P=n('ShaderNodeNewGeometry').outputs['Position']; f=n.noise(P,.55,9,.68); l=n.noise(n.vm('MULTIPLY',P,(.05,.05,1.3)),1.,6,.66); c=n.mix(1.,a,n.ramp(f,[(.3,(.52,.50,.48)),(.5,(1,1,1)),(.7,(1.5,1.45,1.38))]),'MULTIPLY'); c=n.mix(1.,c,n.ramp(l,[(.34,(.55,.50,.47)),(.48,(1.05,1.04,1.02)),(.66,(1.22,1.18,1.12))]),'MULTIPLY'); bp=n('ShaderNodeBump',{'Height':n.m('MULTIPLY_ADD',l,.85,n.m('MULTIPLY',f,1.15)),'Distance':1.1,'Strength':.85}); return b.bsdf(n,c,.9,bp.outputs[0],.2)
     c=np.ones((len(q['c']),4),'f4'); c[:,:3]=q['c']; b.mesh('P',q['v'],q['f'],c,b.mat('R',rock)); g=np.load(D+'/g.npy'); b.mesh('G',g,b.gridf(700,700),None,b.mat('G',lambda n:b.bsdf(n,(.035,.05,.018,1),.95)))
     T=np.load(D+'/trees.npy'); b.plants('F',[trees.conifer(i+20,10.,.62) for i in range(4)]+[trees.crown(i+30,6.6,2.9,1900,(.052,.078,.022),.34,flat=.62) for i in range(4)],T[:,:3],T[:,3],T[:,4],b.leafmat('leaf',.30),T[:,5].astype(int))
-VOL=[dict(kind=1,z0=-5.,z1=118.,sig=.0062,L=330.,cov=.56,steps=80,Ld=130.,far=3200.,wind=(-3.2,1.4),haze=1/3500.,amb=.75,abot=.4,g=.72,sung=.42)]
+VOL=[dict(cq=1,kind=1,z0=-5.,z1=118.,sig=.0062,L=330.,cov=.56,steps=80,Ld=130.,far=3200.,wind=(-3.2,1.4),haze=1/3500.,amb=.75,abot=.4,g=.72,sung=.42)]
 def skyfx(c,bg,R,tx,ty,H,W,t):
     import vol; return vol.cirrus(bg,R,tx,ty,np.array(c.J['dir']),np.array(c.J['sun']),t,.40,.48,(2.4,1.3),61.)
