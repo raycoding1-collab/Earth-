@@ -26,11 +26,15 @@ def milky(dx,dy,dz,A,C):
     return v*(1-.88*d),min(1.,bul*1.35+.18*cp+.35*d),hn*(1-d),v*(1-.80*d)
 @njit(fastmath=True)
 def grit(dx,dy,dz,m):
-    """unresolved star clouds: thousands of faint suns where the band is bright"""
+    """unresolved star clouds: thousands of faint suns where the band is bright, scattered with no trace of a lattice"""
     o=0.
-    for sc,am in ((420.,.40),(760.,.30)):
-        x=dx*sc;y=dy*sc;z=dz*sc;i=math.floor(x);j=math.floor(y);k=math.floor(z);h=nm._h(int(i)+77,int(j)-31,int(k)+5)
-        if (h&1023)/1024.<.75*m: a=x-i-.3-.4*((h>>20)&15)/15.;c=y-j-.3-.4*((h>>24)&15)/15.;d=z-k-.5;q=((h>>12)&255)/255.;o+=am*(.15+q**4*2.2)*math.exp(-(a*a+c*c+d*d)*(9. if sc<500 else 6.))
+    for sc,am,wd in ((420.,1.123,17.),(790.,0.218,7.)):
+        if sc<500: x=(dx*.36+dy*.48-dz*.80)*sc;y=(-dx*.80+dy*.60)*sc;z=(dx*.48+dy*.64+dz*.60)*sc
+        else: x=(dx*.60-dy*.64+dz*.48)*sc;y=(dy*.60+dz*.80)*sc;z=(-dx*.80-dy*.48+dz*.36)*sc
+        i0=math.floor(x-.5);j0=math.floor(y-.5);k0=math.floor(z-.5)
+        for n in range(8):
+            i=i0+(n&1);j=j0+((n>>1)&1);k=k0+(n>>2);h=nm._h(int(i)+77,int(j)-31,int(k)+5)
+            if (h&1023)/1024.<.75*m: g=nm._h(int(j)+913,int(k)-57,int(i)+211);a=x-i-(g&255)/255.;c=y-j-((g>>8)&255)/255.;d=z-k-((g>>16)&255)/255.;q=((h>>12)&255)/255.;o+=am*(.15+q**4*2.2)*math.exp(-(a*a+c*c+d*d)*wd)
     return o
 @njit(fastmath=True)
 def aur(dx,dy,dz,t,N,jit):
