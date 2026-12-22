@@ -1,5 +1,7 @@
 # One Day on Earth
 
+**[Watch or download the film](https://github.com/raycoding1-collab/Earth-/releases/tag/film-v1)** (3:01, 1920x804, 24 fps, with sound)
+
 A three-minute animated film: one day of light, carried around the planet through ten of its most beautiful places.
 
 Orbit at dawn → Mount Everest → Zhangjiajie → Mount Fuji → Moraine Lake → Bora Bora → the coral reef → Grand Canyon → the Sahara → Salar de Uyuni → Lofoten → home.

@@ -59,13 +59,18 @@ def blur(x,s):
     k=1
     while s/k>6: k*=2
     H,W=x.shape[:2]; y=cv2.resize(x,(max(W//k,4),max(H//k,4)),interpolation=cv2.INTER_AREA) if k>1 else x; y=cv2.GaussianBlur(y,(0,0),max(s/k,.3),borderType=cv2.BORDER_REPLICATE); return cv2.resize(y,(W,H),interpolation=cv2.INTER_CUBIC) if k>1 else y
+SUNV=1.   # flare strength of the unobstructed sun from orbit
 FL=dict(dawn=1.,everest=.4,canyon=.5,dunes=.8,reef=.5,home=1.,zhangjiajie=.0)
 def optics(x,shot,t):
     H,W=x.shape[:2]; k=W/1920.; hi=np.minimum(x,60.); hi=hi*sst(.55,2.2,hi.max(2))[...,None]
     amt=dict(uyuni=1.15,lofoten=1.1,dunes=.9).get(shot,1.); B=.050*blur(hi,7*k)+.030*blur(hi,28*k)+.017*blur(hi,95*k); o=x*.985+B*amt
     p=sunpos(shot,t) if shot in FL and FL[shot]>0 else None
-    if p is not None and abs(p[0])<1.35 and abs(p[1])<1.6:
-        px,py=(p[0]+1)/2*W,(1-p[1])/2*H; r=int(26*k)+2; x0,y0=int(np.clip(px,0,W-1)),int(np.clip(py,0,H-1)); win=x[max(0,y0-r):y0+r,max(0,x0-r):x0+r].max(2); vis=float(np.clip(np.mean(np.minimum(win,8.))/3.2-.12,0,1)); off=max(abs(p[0]),abs(p[1])); vis*=float(1-sst(.92,1.25,off))
+    sp=shot in('dawn','home')
+    if p is not None and abs(p[0])<1.35 and abs(p[1])<(2.5 if sp else 1.6):
+        px,py=(p[0]+1)/2*W,(1-p[1])/2*H; r=int(26*k)+2; x0,y0=int(np.clip(px,0,W-1)),int(np.clip(py,0,H-1)); win=x[max(0,y0-r):y0+r,max(0,x0-r):x0+r].max(2); vis=float(np.clip(np.mean(np.minimum(win,8.))/3.2-.12,0,1)); off=max(abs(p[0]),abs(p[1]))
+        if sp:   # high above the limb nothing hides the sun: the lens keeps flaring after it leaves the frame, and lets go slowly
+            c=float(ss((p[1]-.55)/.25)); vis=(vis*(1-c)+SUNV*c)*float(1-ss((off-.80)/1.30))
+        else: vis*=float(1-sst(.92,1.25,off))
         if vis>.004:
             col=np.array([1.,.78,.52],'f4') if shot!='reef' else np.array([.75,1.,.95],'f4'); yy,xx=np.mgrid[0:H,0:W].astype('f4'); dx,dy=(xx-px)/W,(yy-py)/W; r2=dx*dx+dy*dy; a=np.arctan2(dy,dx); rr=np.sqrt(r2); g=.10*np.exp(-r2/.0016)+.055*np.exp(-rr/.060)+.024*np.exp(-rr/.21); st=np.exp(-np.abs(dy)*430)*np.exp(-np.abs(dx)*5.2)*.10
             star=(np.abs(np.cos(a*4+.35))**60+.6*np.abs(np.cos(a*7+1.))**90)*np.exp(-rr*21)*.12; o=o+(FL[shot]*vis)*((g+star)[...,None]*col+st[...,None]*np.array([1.,.70,.42],'f4')*(1. if shot!='reef' else .0))
