@@ -39,7 +39,7 @@ def prep():
 def prepframe(f):
     import skyio; skyio.wexr(D+f'/w{f:04d}.exr',dome(f/24.,1024,2048,.0)[:,::-1])
 def build(b,fr):
-    import json; J=json.load(open(D+'/sky.json')); b.set_fog(D+'/haze.exr',[(1/26e3,900.,SEA)],(.8,1.,1.3)); b.world(D+'/world.exr'); b.sun(J['dir'],J['sun'],.6); b.load_grid('T',D+'/t',b.mat('T',b.alpine(1.15,.7,.05,(.80,.85,.92),1.,.6))); h=np.load(D+'/h.npz')
+    import json; J=json.load(open(D+'/sky.json')); b.set_fog(D+'/haze.exr',[(1/26e3,900.,SEA)],(.8,1.,1.3)); b.world(D+'/world.exr'); b.sun(J['dir'],J['sun'],.6); b.load_grid('T',D+'/t',b.mat('T',b.alpine(1.15,.7,.05,(.80,.85,.92),1.,.6,(45.,230.)))); h=np.load(D+'/h.npz')
     b.mesh('H',h['v'],h['f'],h['c'],b.mat('H',lambda n:b.bsdf(n,n('ShaderNodeVertexColor',layer_name='Col').outputs[0],.7)),False); b.mesh('W',h['wv'],h['wf'],h['wc'],b.mat('W',lambda n:n('ShaderNodeEmission',{0:n('ShaderNodeVertexColor',layer_name='Col').outputs[0],1:7.}),True,True),False)
     b.water('L',lambda n,P:n.ramp(n.noise(P,.01,2,.5),[(.3,(.002,.006,.010)),(.7,(.004,.010,.014))]),[(.22,.075,.35),(1.1,.02,.9),(.045,.16,.15)],16000,SEA,(0,0),.05,.75)
 def frame(b,f):

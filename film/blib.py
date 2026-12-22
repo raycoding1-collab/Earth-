@@ -138,14 +138,20 @@ def water(name,colfn,rip,extent,z,cen=(0,0),rough=.04,strength=1.,body=1.):
         return n('ShaderNodeMixShader',{0:fr.outputs[0],1:n('ShaderNodeBsdfDiffuse',{0:colfn(n,P)}),2:n('ShaderNodeBsdfGlossy',{'Roughness':rough,'Normal':b.outputs[0]})})
     e=extent; o=mesh(name,[(cen[0]-e,cen[1]-e,z),(cen[0]+e,cen[1]-e,z),(cen[0]+e,cen[1]+e,z),(cen[0]-e,cen[1]+e,z)],[[0,1,2,3]],None,mat(name,f)); return o
 
-def alpine(k=1.,bed=1.,tilt=.1,snowcol=(.86,.89,.94),bump=1.,ledge=.9):
+def alpine(k=1.,bed=1.,tilt=.1,snowcol=(.86,.89,.94),bump=1.,ledge=.9,near=None):
     """high mountain rock: tilted beds and vertical chutes resolved per pixel; snow lies on ledges and in the chutes"""
     def m(n):
         a=n('ShaderNodeVertexColor',layer_name='Col'); g=n('ShaderNodeNewGeometry'); P=n.vm('SCALE',g.outputs['Position'],scale=k); T=n('ShaderNodeVectorRotate',{'Vector':P,'Axis':(.5,.86,0.),'Angle':tilt}).outputs[0]; nz=n('ShaderNodeSeparateXYZ',{0:g.outputs['Normal']}).outputs[2]; st=n('ShaderNodeMapRange',{0:nz,1:.84,2:.52}).outputs[0]
         L=n.noise(n.vm('MULTIPLY',T,(.0030,.0030,.115*bed)),1.,8,.70); f=n.noise(P,.085,9,.70); v=n.noise(n.vm('MULTIPLY',P,(.060,.060,.0070)),1.,7,.66); e=n.noise(P,.16,8,.72)
         lay=n.ramp(L,[(.30,(.52,.51,.52)),(.43,(1.13,1.09,1.04)),(.50,(.72,.70,.70)),(.58,(1.30,1.24,1.16)),(.70,(.60,.58,.58))]); c=n.mix(st,a.outputs[0],n.mix(1.,a.outputs[0],lay,'MULTIPLY')); c=n.mix(1.,c,n.ramp(f,[(.30,(.52,.52,.53)),(.5,(1,1,1)),(.70,(1.5,1.45,1.38))]),'MULTIPLY'); c=n.mix(n.m('MULTIPLY',st,.75),c,n.mix(1.,c,n.ramp(v,[(.36,(.42,.42,.45)),(.60,(1.18,1.16,1.13))]),'MULTIPLY'))
-        pot=n.m('ADD',n.m('MULTIPLY_ADD',n.m('SUBTRACT',e,.5),.85,a.outputs[1]),n.m('MULTIPLY',st,n.m('ADD',n.m('MULTIPLY',n.m('SUBTRACT',L,.5),ledge),n.m('MULTIPLY',n.m('SUBTRACT',.5,v),1.15)))); s=n('ShaderNodeMapRange',{0:pot,1:.43,2:.57},interpolation_type='SMOOTHSTEP').outputs[0]; c=n.mix(s,c,snowcol); inv=n.m('MULTIPLY_ADD',s,-.86,1.)
-        h=n.m('MULTIPLY',inv,n.m('ADD',n.m('MULTIPLY',L,n.m('MULTIPLY',st,19./bed)),n.m('ADD',n.m('MULTIPLY',f,7.5),n.m('MULTIPLY',v,n.m('MULTIPLY',st,14.))))); bp=n('ShaderNodeBump',{'Height':h,'Distance':bump/k,'Strength':.92}); return bsdf(n,c,n.m('MULTIPLY_ADD',s,-.3,.92),bp.outputs[0],.2)
+        pot=n.m('ADD',n.m('MULTIPLY_ADD',n.m('SUBTRACT',e,.5),.85,a.outputs[1]),n.m('MULTIPLY',st,n.m('ADD',n.m('MULTIPLY',n.m('SUBTRACT',L,.5),ledge),n.m('MULTIPLY',n.m('SUBTRACT',.5,v),1.15)))); w=None
+        if near:                                 # close to the lens: wind-carved snow, stones and heather breaking through
+            G=g.outputs['Position']; w=n('ShaderNodeMapRange',{0:n('ShaderNodeCameraData').outputs['View Distance'],1:near[1],2:near[0]},interpolation_type='SMOOTHSTEP').outputs[0]; W=n('ShaderNodeVectorRotate',{'Vector':G,'Axis':(0,0,1),'Angle':.6}).outputs[0]
+            tu=n('ShaderNodeMapRange',{0:n.m('MULTIPLY_ADD',n.noise(G,.045,3,.5),.55,n.noise(G,.42,5,.62)),1:.845,2:.985},interpolation_type='SMOOTHSTEP').outputs[0]; pot=n.m('SUBTRACT',pot,n.m('MULTIPLY',n.m('MULTIPLY',tu,w),.75))
+        s=n('ShaderNodeMapRange',{0:pot,1:.43,2:.57},interpolation_type='SMOOTHSTEP').outputs[0]; c=n.mix(s,c,snowcol); inv=n.m('MULTIPLY_ADD',s,-.86,1.)
+        h=n.m('MULTIPLY',inv,n.m('ADD',n.m('MULTIPLY',L,n.m('MULTIPLY',st,19./bed)),n.m('ADD',n.m('MULTIPLY',f,7.5),n.m('MULTIPLY',v,n.m('MULTIPLY',st,14.))))); 
+        if near: rp=n.m('MULTIPLY_ADD',n.noise(n.vm('MULTIPLY',W,(.10,.62,.3)),1.,6,.62),1.5,n.m('MULTIPLY',n.noise(G,1.9,4,.6),.16)); h=n.m('ADD',h,n.m('MULTIPLY',n.m('MULTIPLY',rp,w),s))
+        bp=n('ShaderNodeBump',{'Height':h,'Distance':bump/k,'Strength':.92}); return bsdf(n,c,n.m('MULTIPLY_ADD',s,-.3,.92),bp.outputs[0],.2)
     return m
 def rocksnow(P_scale=1.,bump=1.,snowcol=(.87,.895,.94),rock_var=((.45,.45,.47),(1.7,1.6,1.45)),tex=True):
     """Col.rgb = bare ground, Col.a = snow potential; the snow line itself is resolved per pixel in 3D noise"""
