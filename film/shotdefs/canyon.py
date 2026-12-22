@@ -2,8 +2,11 @@
 import numpy as np, os
 import shots as S
 D=os.path.join(S.__file__.rsplit('/',1)[0],'..','cache','canyon'); SUN=(8.5,283.); E0=20.
+def prog(t):
+    """race over the forest, cross the rim on the downbeat (t=4.15 s), then ease into a glide"""
+    x=np.linspace(0,max(t,1e-6),200); q=np.clip((x-3.4)/3.,0,1); r=.0640+(.0402-.0640)*q*q*(3-2*q); return .274+float(np.sum((r[1:]+r[:-1])*.5*np.diff(x)))
 def cam(t):
-    u=t/15.; p=S.cr([(-3800,-7750,2196),(-3400,-6720,2206),(-2980,-5650,2262),(-2520,-4450,2318)],u)+S.drift(t,5,2.); g=S.cr([(-1500,-1000,2120),(-900,500,1900),(-100,2200,1640),(300,3400,1560)],u); return p,S.look(p,g,-1.2*np.sin(t*.28)),25.
+    u=prog(t); p=S.cr([(-3800,-7750,2196),(-3400,-6720,2206),(-2980,-5650,2262),(-2520,-4450,2318)],u)+S.drift(t,5,2.); g=S.cr([(-1500,-1000,2120),(-900,500,1900),(-100,2200,1640),(300,3400,1560)],u); return p,S.look(p,g,-1.2*np.sin(t*.28)),25.
 SHOT=dict(name='canyon',dur=15.,cam=cam,spp=32,near=1.,ex=.5,gain=(.93,1.,1.13))
 def stair(z,s,a,b): q=z/s; f=np.floor(q); r=np.clip((q-f-a)/(b-a),0,1); return s*(f+r*r*(3-2*r))
 def prep():
