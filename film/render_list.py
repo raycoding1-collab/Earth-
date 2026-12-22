@@ -9,4 +9,4 @@ s=bpy.context.scene; os.makedirs(f'{out}/{shot}',exist_ok=True)
 for f in fr:
     p=os.path.abspath(f'{out}/{shot}/{f:04d}.raw.exr')
     if os.path.exists(p.replace('.raw','')) : continue
-    t=time.time(); s.frame_set(f); s.render.filepath=p[:-4]+'_tmp.exr'; bpy.ops.render.render(write_still=True); os.rename(p[:-4]+'_tmp.exr',p); print('FRAME %s %d %.1fs'%(shot,f,time.time()-t),flush=True)
+    t=time.time(); s.frame_set(f); M.frame(blib,f) if hasattr(M,'frame') else None; s.render.filepath=p[:-4]+'_tmp.exr'; bpy.ops.render.render(write_still=True); os.rename(p[:-4]+'_tmp.exr',p); print('FRAME %s %d %.1fs'%(shot,f,time.time()-t),flush=True)

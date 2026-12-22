@@ -44,7 +44,7 @@ jobs:
         run: |
           cd film; O=$PWD/../out; mkdir -p $O; S='${{ matrix.shot }}'; A='${{ matrix.a }}'; B='${{ matrix.b }}'
           if [ '${{ matrix.e }}' = nb ]; then python3 render_nb.py $S $A $B $O; else
-            python3 prep.py $S; mkdir -p $O/$S
+            FRAMES="$(seq -s ' ' $A $B)" python3 prep.py $S; mkdir -p $O/$S
             python3 post.py $S $O --watch > post.log 2>&1 & P=$!
             ~/blender/blender -b -P render.py -- $S $A $B 1 1.0 0 $O 2>&1 | grep -E 'FRAME|BUILD|Error|Traceback|line'
             touch $O/$S/DONE; wait $P; tail -2 post.log; rm $O/$S/DONE
