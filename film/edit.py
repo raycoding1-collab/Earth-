@@ -7,7 +7,7 @@ import shots as S, nm
 from numba import njit, prange
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); FPS=24
 # shot, transition into the next one, its length in seconds
-CUT=[('dawn','cloud',1.7),('everest','mist',1.6),('zhangjiajie','petals',1.6),('fuji','mist',1.5),('moraine','dive',1.7),('borabora','plunge',1.3),('reef','glare',1.6),('canyon','dust',1.6),('dunes','light',1.7),('uyuni','stars',1.7),('lofoten','stars',2.0),('home',None,0.)]
+CUT=[('dawn','cloud',1.7),('everest','mist',1.6),('zhangjiajie','petals',1.6),('fuji','mist',1.5),('moraine','dive',1.7),('borabora','plunge',1.3),('reef','glare',1.6),('canyon','dust',1.6),('dunes','light',1.7),('uyuni','lookup',2.0),('lofoten','stars',2.0),('home',None,0.)]
 DUR=dict(dawn=21,everest=15,zhangjiajie=15,fuji=15,moraine=14,borabora=14,reef=14,canyon=15,dunes=15,uyuni=17,lofoten=16,home=25)
 T0={}; _t=0.
 for _s,_k,_d in CUT: T0[_s]=_t; _t+=DUR[_s]-_d
@@ -109,7 +109,7 @@ def tcloud(A,B,p,t,tint=None,peak=1.,dirn=(0,-.3),warm=.0):
     return (A*(1-w_)+B*w_)*(1-o[...,None])+(c.astype('f4')*(.42+.74*sh)[...,None])*o[...,None]
 def tluma(A,B,p,t,soft=.55,keep=.35):
     """light-led dissolve: the brightest parts of B arrive first, the lights of A leave last"""
-    H,W=A.shape[:2]; k=W/1920.; la=blur(A,9*k).mean(2); lb=blur(B,9*k).mean(2); ra=la/(la+np.percentile(la,70)+1e-4); rb=lb/(lb+np.percentile(lb,70)+1e-4); n=field(H,W,3.,0,0,t*.5,4,.5); w=sst(0,1,np.clip((ss(p)*(1+2*soft)-soft)+soft*(1.3*(rb-.5)-keep*2*(ra-.5)*(1-p)+.5*n),0,1))[...,None]; w=w*float(ss(min(1,p*5)))+(1-w)*0; w=1-(1-w)*float(ss(min(1,(1-p)*5))); return A*(1-w)+B*w
+    H,W=A.shape[:2]; k=W/1920.; la=blur(np.minimum(A,4.),60*k).mean(2); lb=blur(np.minimum(B,4.),60*k).mean(2); ra=la/(la+np.percentile(la,70)+1e-4); rb=lb/(lb+np.percentile(lb,70)+1e-4); n=field(H,W,3.,0,0,t*.5,4,.5); w=sst(0,1,np.clip((ss(p)*(1+2*soft)-soft)+soft*(1.3*(rb-.5)-keep*2*(ra-.5)*(1-p)+.5*n),0,1))[...,None]; w=w*float(ss(min(1,p*5)))+(1-w)*0; w=1-(1-w)*float(ss(min(1,(1-p)*5))); return A*(1-w)+B*w
 def scale(x,z,cx,cy):
     H,W=x.shape[:2]; return cv2.warpAffine(x,np.array([[z,0,cx*W*(1-z)],[0,z,cy*H*(1-z)]],'f4'),(W,H),flags=cv2.INTER_CUBIC if z>1 else cv2.INTER_AREA,borderMode=cv2.BORDER_REFLECT)
 def tdive(A,B,p,t):
@@ -117,6 +117,9 @@ def tdive(A,B,p,t):
     H,W=A.shape[:2]; k=W/1920.; c=(.56,.93); f=lambda q:3.3*min(max(q/.92,0),1.)**1.9; za=math.exp(f(p)); va=(f(p+.02)-f(p-.02))/.04/(1.7*FPS)*.55; g=lambda q:-.80*(1-min(max(q,0),1.))**2.2; zb=math.exp(g(p)); vb=(g(p+.02)-g(p-.02))/.04/(1.7*FPS)*.55
     a=zoomblur(np.maximum(scale(A,za,*c),0),va,20,*c); b=zoomblur(np.maximum(scale(B,zb,.5,.72),0),vb,8,.5,.72); n=field(H,W,7.,0,-p*2,t*.9,3,.4); n2=field(H,W,7.,9,-p*2,t*.9+5,3,.4); r=20*k*float(math.exp(-((p-.58)/.20)**2)); a=warp(a,n*r,n2*r*.6); b=warp(b,n*r,n2*r*.6); w=sst(-.36,.36,(p-.61)*2.6+n*.32)[...,None]; o=a*(1-w)+b*w
     e=float(math.exp(-((p-.61)/.15)**2)); tq=np.array([.035,.40,.44],'f4'); l=o.mean(2,keepdims=True); return o*(1-.50*e)+tq*(.75+.8*np.clip(l,0,1.2))*(1+.35*n[...,None])*.50*e
+def tlookup(A,B,p,t):
+    """raise your eyes to the stars over Bolivia, lower them over Norway"""
+    ea=lambda q:.66*ss(min(max(q/.70,0),1.)); eb=lambda q:.66*(1-ss(min(max((q-.30)/.70,0),1.))); h=.02; a=zoomblur(np.maximum(scale(A,math.exp(ea(p)),.46,-.02),0),(ea(p+h)-ea(p-h))/(2*h)/(2.*FPS)*.5,10,.46,-.02); b=zoomblur(np.maximum(scale(B,math.exp(eb(p)),.60,-.02),0),(eb(p+h)-eb(p-h))/(2*h)/(2.*FPS)*.5,10,.60,-.02); w=float(sst(.30,.70,p)); return a*(1-w)+b*w
 def tplunge(A,B,p,t):
     """break the surface: speed, a waterline sweeping up the glass, foam and bubbles"""
     H,W=A.shape[:2]; k=W/1920.; a=zoomblur(A,.28*ss(p*1.9)**2,36,.5,.55); b=zoomblur(B,.10*(1-ss((p-.35)/.6)),18); xx=np.arange(W)/W; q=sst(.18,.74,p)
@@ -150,6 +153,7 @@ def trans(kind,A,B,p,t,ctx):
     if kind in('cloud','mist'): return tcloud(A,B,p,t,**ctx)
     if kind=='dust': return tcloud(A,B,p,t,tint=(1.14,.97,.80),peak=.96,dirn=(-1.2,-.1))
     if kind=='petals': return tpetals(A,B,p,t)
+    if kind=='lookup': return tlookup(A,B,p,t)
     if kind=='dive': return tdive(A,B,p,t)
     if kind=='plunge': return tplunge(A,B,p,t)
     if kind=='glare': return tglare(A,B,p,t,ctx['pos'])
@@ -224,7 +228,7 @@ if __name__=='__main__':
         while len(I)%cols: I.append(np.zeros_like(I[0]))
         cv2.imwrite(out,np.vstack([np.hstack(I[i:i+cols]) for i in range(0,len(I),cols)]),[1,90])
     if m=='frames':
-        a,b,out=int(sys.argv[3]),int(sys.argv[4]),sys.argv[5]; sc=float(sys.argv[6]) if len(sys.argv)>6 else 1.; W,H=int(S.W*sc)//2*2,int(S.H*sc)//2*2; src=Src(d,W,H,'--loose' in sys.argv); enc=['-c:v','libx264','-preset','veryfast','-crf','21','-pix_fmt','yuv420p'] if '--draft' in sys.argv else ['-c:v','ffv1','-level','3','-pix_fmt','yuv422p10le']
+        a,b,out=int(sys.argv[3]),int(sys.argv[4]),sys.argv[5]; sc=float(sys.argv[6]) if len(sys.argv)>6 else 1.; W,H=int(S.W*sc)//2*2,int(S.H*sc)//2*2; src=Src(d,W,H,'--loose' in sys.argv); enc=['-c:v','libx264','-preset','veryfast','-crf','21','-pix_fmt','yuv420p'] if '--draft' in sys.argv else ['-c:v','libx264','-preset','veryfast','-qp','9','-pix_fmt','yuv422p10le']
         cs=['-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709']; w=writer(out,W,H,cs+enc)
         for f in range(a,b+1): w.stdin.write((frame(src,f)*65535+.5).astype('<u2').tobytes())
         w.stdin.close(); sys.exit(w.wait())
