@@ -13,14 +13,25 @@ def star(dx,dy,dz,mw):
             a=x-i-.3-.4*((h>>20)&15)/15.;c=y-j-.3-.4*((h>>24)&15)/15.;d=z-k-.5;q=((h>>12)&255)/255.;v=br*(.12+q**6*4.2)*math.exp(-(a*a+c*c+d*d)*wd);t=((h>>16)&255)/255.;r+=v*(.8+.4*t);g+=v*.95;b+=v*(1.25-.45*t)
     return r,g,b
 @njit(fastmath=True)
+def dust(l,b,wd):
+    """the Great Rift: one long, forking, feathered lane that follows the band"""
+    c1=.012+.040*fbm(l*2.1+4.,.3,2.,3);w1=.017+.016*fbm(l*3.7+9.,1.3,5.,3)+.010*math.exp(-l*l*5);c2=c1-.052-.035*fbm(l*3.+1.,7.3,2.,3);f=.55*fbm(l*13.,b*22.,1.7,6,.62)+.35*fbm(l*38.,b*60.,3.1,5,.6);t=(1-abs(fbm(l*9.+b*8.,b*20.-l*3.,6.2,5,.55))*3.2)
+    a=math.exp(-((b-c1)/w1)**2);k=.62*math.exp(-((b-c2)/(w1*.62))**2)*sst(-.45,.5,fbm(l*4.,2.,8.,3)+.15);h=math.exp(-(b/(wd*.95))**2);return min(1.,(.62*sst(.12,1.02,(a+k)*(.86+f*1.25)+h*(.36*max(0.,t)*max(0.,t)+.55*f+.04))+.38*sst(.02,1.0,(a+k)*(.95+f*.9)+h*(.45*f+.05))))
+@njit(fastmath=True)
 def milky(dx,dy,dz,A,C):
-    """A: galactic pole, C: galactic centre direction -> brightness, warmth, nebula"""
-    s=dx*A[0]+dy*A[1]+dz*A[2];c=dx*C[0]+dy*C[1]+dz*C[2];cp=max(0.,c)
-    l=s+fbm(dx*2.6,dy*2.6,dz*2.6,4)*.045;wd=.062+.050*cp**4;e=.72*math.exp(-(l/wd)**2)+.28*math.exp(-(l/(wd*2.3))**2);bul=math.exp(-((l*2.1)**2+(1-c)*2.1)*8)
-    gr=fbm(dx*26,dy*26,dz*26,6,.62);n=fbm(dx*6,dy*6,dz*6,7,.6);q=fbm(dx*7+3,dy*7,dz*7+8,7,.62);q2=1-abs(fbm(dx*11+1,dy*11+9,dz*11,5,.6))*2.6
-    d1=sst(.10,.75,.62*math.exp(-((l+.012)/.030)**2)*(.55+q*1.3)+.50*q+.24*max(0.,q2)*math.exp(-(l/.07)**2)+.18*gr);lane=d1*math.exp(-(l/(wd*1.05))**2)
-    v=max(0.,e*(.30+.62*cp**1.5)*(1+1.1*n+.8*gr)+bul*1.25*(1+.6*n+.5*gr))*(1-.86*lane);hn=sst(.45,.85,fbm(dx*15,dy*15,dz*15+5,5,.6)+.12)*math.exp(-(l/wd)**2)*(1-lane)*.12
-    return v,min(1.,bul*1.5+.15*cp),hn
+    """A: galactic pole, C: galactic centre direction -> brightness, warmth, nebula, star density"""
+    b=dx*A[0]+dy*A[1]+dz*A[2];c=dx*C[0]+dy*C[1]+dz*C[2];ex=A[1]*C[2]-A[2]*C[1];ey=A[2]*C[0]-A[0]*C[2];ez=A[0]*C[1]-A[1]*C[0];l=math.atan2(dx*ex+dy*ey+dz*ez,c);b+=.010*fbm(l*3.,b*4.,.7,3)
+    cp=math.exp(-(l/.95)**2);wd=.070+.045*cp;g=.60*math.exp(-(b/wd)**2)+.40*math.exp(-abs(b)/(wd*1.35));cl=fbm(l*5.,b*9.,4.4,5,.55);fi=fbm(l*30.,b*42.,9.1,5,.62);bul=math.exp(-((l/.30)**2+(b/.125)**2))
+    d=dust(l,b,wd);v=(g*(.22+.62*cp)*(1+.85*cl+.55*fi)+bul*1.15*(1+.40*cl+.42*fi));v=max(0.,v);hn=sst(.52,.90,fbm(l*21.+3.,b*21.,5.,5,.6)+.16)*math.exp(-(b/(wd*.8))**2)*.10
+    return v*(1-.88*d),min(1.,bul*1.35+.18*cp+.35*d),hn*(1-d),v*(1-.80*d)
+@njit(fastmath=True)
+def grit(dx,dy,dz,m):
+    """unresolved star clouds: thousands of faint suns where the band is bright"""
+    o=0.
+    for sc,am in ((420.,.40),(760.,.30)):
+        x=dx*sc;y=dy*sc;z=dz*sc;i=math.floor(x);j=math.floor(y);k=math.floor(z);h=nm._h(int(i)+77,int(j)-31,int(k)+5)
+        if (h&1023)/1024.<.75*m: a=x-i-.3-.4*((h>>20)&15)/15.;c=y-j-.3-.4*((h>>24)&15)/15.;d=z-k-.5;q=((h>>12)&255)/255.;o+=am*(.15+q**4*2.2)*math.exp(-(a*a+c*c+d*d)*(9. if sc<500 else 6.))
+    return o
 @njit(fastmath=True)
 def aur(dx,dy,dz,t,N,jit):
     """curtains hang along folded lines overhead; km units"""
@@ -58,7 +69,7 @@ def star_view(R,tanx,tany,H,W,ss,A,C,sg,mg,rot):
 @njit(fastmath=True)
 def px(dx,dy,dz,t,A,C,sg,mg,ag,N,cr,sr,jit):
     ex=sst(-.01,.16,dz);x=dx*cr-dz*sr;z=dx*sr+dz*cr;r=g=b=0.
-    if mg>0: v,wm,hn=milky(x,dy,z,A,C);r=mg*(v*(.80+.50*wm)+hn*.9)*ex;g=mg*(v*(.90+.06*wm)+hn*.2)*ex;b=mg*(v*(1.30-.52*wm)+hn*.5)*ex
+    if mg>0: v,wm,hn,sd=milky(x,dy,z,A,C);u=v*(.70+2.9*grit(x,dy,z,min(1.,sd*1.1)));r=mg*(u*(.80+.46*wm)+hn*.9)*ex;g=mg*(u*(.90+.02*wm)+hn*.2)*ex;b=mg*(u*(1.26-.56*wm)+hn*.45)*ex;v=sd
     else: v=0.
     if sg>0: s=star(x,dy,z,min(1.,v*1.2));r+=s[0]*sg*ex;g+=s[1]*sg*ex;b+=s[2]*sg*ex
     if ag>0: s=aur(dx,dy,dz,t,N,jit);r+=s[0]*ag;g+=s[1]*ag;b+=s[2]*ag

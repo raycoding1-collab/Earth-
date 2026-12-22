@@ -19,7 +19,7 @@ def base(nm,t,W,H):
 def cl(nm,el,g): return nm.sun_col(LUT,max(el,-4.2)+ .6,9500.,20.)*g*np.interp(el,[-9,-4,0],[0.,.7,1.])*.55
 def prep():
     import nm, terr, skyio, json
-    os.makedirs(D,exist_ok=True); d=terr.Dem('uyuni',.8,2.); th=np.radians(-(VA-0)); y,x=np.meshgrid(np.linspace(-13000,13000,900),np.linspace(-13000,13000,900),indexing='ij'); z=np.clip(d.z(x,y)-3666,-40,None); k=np.clip(d.slope(x,y)*1.5-.1,0,1); z=z+k*(nm.ridged_a(x/500,y/500,z/900,5)-.35)*110; c,s=np.cos(np.pi-np.radians(VA)),np.sin(np.pi-np.radians(VA)); o=F_*27000-R_*2500; X=x*c-y*s+o[0]; Y=x*s+y*c+o[1]; terr.save(D+'/t',X,Y,z,np.zeros(z.shape+(3,))+np.array([.14,.10,.08]),np.clip((z-1250)/250,-1,1)); o,*_=base(nm,8.,512,256); skyio.wexr(D+'/world.exr',o[:,::-1]); skyio.wexr(D+'/haze.exr',o[:,::-1]); json.dump(dict(dir=[0,0,1.],sun=[0,0,0]),open(D+'/sky.json','w')); np.save(D+'/sky.npy',np.zeros((1024,1024,3),'f4'))
+    os.makedirs(D,exist_ok=True); d=terr.Dem('uyuni',.8,2.); th=np.radians(-(VA-0)); y,x=np.meshgrid(np.linspace(-13000,13000,900),np.linspace(-13000,13000,900),indexing='ij'); z=np.clip(d.z(x,y)-3666,-40,None); k=np.clip(d.slope(x,y)*1.5-.1,0,1); z=z+k*(nm.ridged_a(x/500,y/500,z/900,5)-.35)*110; ed=np.minimum(13000-np.abs(x),13000-np.abs(y))/1000.; ed=ed+1.6*nm.fbm_a(x/2600,y/2600,3.+0*x,4); w=np.clip(ed/4.2,0,1); w=w*w*(3-2*w); z=(z+40)*w-40; c,s=np.cos(np.pi-np.radians(VA)),np.sin(np.pi-np.radians(VA)); o=F_*27000-R_*2500; X=x*c-y*s+o[0]; Y=x*s+y*c+o[1]; terr.save(D+'/t',X,Y,z,np.zeros(z.shape+(3,))+np.array([.14,.10,.08]),np.clip((z-1250)/250,-1,1)); o,*_=base(nm,8.,512,256); skyio.wexr(D+'/world.exr',o[:,::-1]); skyio.wexr(D+'/haze.exr',o[:,::-1]); json.dump(dict(dir=[0,0,1.],sun=[0,0,0]),open(D+'/sky.json','w')); np.save(D+'/sky.npy',np.zeros((1024,1024,3),'f4'))
 def prepframe(f):
     import nm, vol, night, skyio; t=f/24.; W,H=4096,2048; o,el,s,g,n=base(nm,t,W,H); o=vol.cirrus_eq(o,s,cl(nm,el,g),t*2.2,.75*(1-.8*n),.62,(2.6,1.15),51.); o=o+night.eq(H,W,t,A,C,.95*n,.115*n,0.,4,0.,0.); o[H//2:]=o[H//2-1:H//2]*.6; skyio.wexr(D+f'/w{f:04d}.exr',o[:,::-1]); h=o[:H//2:16,::16]; h=np.repeat(h[-3:].mean(0,keepdims=True),128,0); skyio.wexr(D+f'/h{f:04d}.exr',h[:,::-1])
 def ring(P,rx,ry,n=20):
@@ -59,7 +59,7 @@ def frame(b,f):
         k='w' if 'world' in i.name or i.name.startswith('w0') else 'h'; p=D+f'/{k}{f:04d}.exr'
         if os.path.exists(p): i.filepath=p; i.reload()
 def skyfx(c,bg,R,tx,ty,H,W,t):
-    import nm, vol, night, cv2; q,el,s,g,n=base(nm,t,1024,1024); o=vol.sky_view(q,R,tx,ty,H,W,0.); o=vol.cirrus(o,R,tx,ty,s,cl(nm,el,g),t*2.2,.75*(1-.8*n),.62,(2.6,1.15),51.); o=o+night.star_view(R,tx,ty,H,W,2,A,C,.95*n,.115*n,0.)
+    import nm, vol, night, cv2; q,el,s,g,n=base(nm,t,1024,1024); o=vol.sky_view(q,R,tx,ty,H,W,0.); o=vol.cirrus(o,R,tx,ty,s,cl(nm,el,g),t*2.2,.75*(1-.8*n),.62,(2.6,1.15),51.); o=o+night.star_view(R,tx,ty,H,W,3,A,C,.95*n,.115*n,0.)
     if el>-1.2:
         from shotdefs.dunes import sun_disc; sc=nm.sun_col(LUT,el,3700.,20.)*g; o=sun_disc(o,R,tx,ty,H,W,dict(dir=s,sun=np.maximum(sc,1e-3)),14.*S.ss((el+1.2)/1.4))
     return o.astype('f4')
