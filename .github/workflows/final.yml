@@ -6,7 +6,7 @@ permissions: {contents: write, actions: read}
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    outputs: {m: '${{ steps.p.outputs.m }}'}
+    outputs: {m: '${{ steps.p.outputs.m }}', n: '${{ steps.p.outputs.n }}'}
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -14,7 +14,7 @@ jobs:
           pip install -q numpy numba opencv-python-headless pillow
           python3 -c "
           import sys,json; sys.path.insert(0,'film'); import edit as E
-          k=20; n=E.NF; b=[round(i*n/k) for i in range(k+1)]; print('m='+json.dumps([dict(i=f'{i:02d}',a=b[i],b=b[i+1]-1) for i in range(k)]))" >> "$GITHUB_OUTPUT"
+          k=20; n=E.NF; b=[round(i*n/k) for i in range(k+1)]; print('m='+json.dumps([dict(i=f'{i:02d}',a=b[i],b=b[i+1]-1) for i in range(k)])); print('n=%d'%n)" >> "$GITHUB_OUTPUT"
   slice:
     needs: plan
     runs-on: ubuntu-24.04
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: 'cut-${{ matrix.q.i }}', path: out/, compression-level: 0, retention-days: 3}
   master:
-    needs: slice
+    needs: [plan, slice]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -52,8 +52,9 @@ jobs:
           for f in $(ls cut/*.mkv | sort); do echo "file '$PWD/$f'"; done > l.txt; V="-map 0:v -map 1:a -r 24 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -metadata title='One Day on Earth'"
           IN="-f concat -safe 0 -i l.txt -i audio/score.flac"; T=$(jq -r .tag render/final.json)
           eval ffmpeg -y -loglevel error -stats_period 60 $IN $V -c:v libx264 -preset slow -profile:v high -crf 16 -maxrate 60M -bufsize 90M -pix_fmt yuv420p -x264-params aq-mode=3:deblock=-1,-1 -c:a aac -b:a 320k One_Day_on_Earth_MASTER.mp4 &
-          (eval ffmpeg -y -loglevel error $IN $V -c:v libx264 -preset slow -profile:v high -b:v 3900k -maxrate 11M -bufsize 16M -pass 1 -an -f null /dev/null 2>e1.txt || eval ffmpeg -y -loglevel error -f concat -safe 0 -i l.txt -c:v libx264 -preset slow -b:v 3900k -maxrate 11M -bufsize 16M -pix_fmt yuv420p -pass 1 -an -f null /dev/null
+          (ffmpeg -y -loglevel error -f concat -safe 0 -i l.txt -c:v libx264 -preset slow -b:v 3900k -maxrate 11M -bufsize 16M -pix_fmt yuv420p -pass 1 -an -f null /dev/null &&
            eval ffmpeg -y -loglevel error $IN $V -c:v libx264 -preset slow -profile:v high -b:v 3900k -maxrate 11M -bufsize 16M -pix_fmt yuv420p -pass 2 -c:a aac -b:a 224k One_Day_on_Earth.mp4) &
           wait; ls -la *.mp4; for f in *.mp4; do ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,width,height,nb_frames -of default=nw=1 $f; done
+          for f in *.mp4; do n=$(ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv=p=0 $f); w=${{ needs.plan.outputs.n }}; [ "$n" = "$w" ] || { echo "$f has $n frames, wanted $w"; exit 1; }; done
           gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --target "$GITHUB_SHA" --title "One Day on Earth" --notes "A short film about the most beautiful places on Earth. MASTER is the full-quality version; the other file is a smaller copy for sharing."
           gh release upload "$T" *.mp4 --clobber
