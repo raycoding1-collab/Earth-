@@ -13,7 +13,7 @@ T0={}; _t=0.
 for _s,_k,_d in CUT: T0[_s]=_t; _t+=DUR[_s]-_d
 TAIL=3.5; TOTAL=_t+TAIL; NF=int(round(TOTAL*FPS))
 # exposure curves in shot seconds (space shots carry their own)
-EX=dict(everest=([0,2,6],[1.5,1.4,1.05]),zhangjiajie=.66,fuji=.60,moraine=.54,borabora=.56,reef=.86,canyon=([0,2.4,5.4,15],[1.0,.92,.53,.50]),dunes=.44,uyuni=1.,lofoten=1.5)
+EX=dict(everest=([0,2,6],[1.5,1.4,1.05]),zhangjiajie=.73,fuji=.60,moraine=.54,borabora=.56,reef=.86,canyon=([0,2.4,5.4,15],[1.0,.92,.53,.50]),dunes=.44,uyuni=1.,lofoten=1.5)
 GAIN=dict(zhangjiajie=(1.02,1.,.97),reef=(1.06,1.,.97),canyon=(.93,1.,1.13),dunes=(1.03,.99,.97))
 CAP=dict(everest=('Mount Everest','Himalaya','27.99° N   86.93° E'),zhangjiajie=('Zhangjiajie','China','29.32° N   110.43° E'),fuji=('Mount Fuji','Japan','35.36° N   138.73° E'),moraine=('Moraine Lake','Canada','51.32° N   116.19° W'),borabora=('Bora Bora','French Polynesia','16.50° S   151.74° W'),canyon=('Grand Canyon','Arizona','36.11° N   112.11° W'),dunes=('The Sahara','Morocco','31.15° N   3.97° W'),uyuni=('Salar de Uyuni','Bolivia','20.13° S   67.49° W'),lofoten=('Lofoten','Norway','68.21° N   13.60° E'))
 CAPT={k:(2.0,6.6) for k in CAP}; CAPT.update(fuji=(2.2,6.8),canyon=(3.2,7.8),uyuni=(2.4,7.2),lofoten=(3.,7.8),borabora=(2.4,7.))
@@ -197,7 +197,7 @@ def titles(y,T):
     for s,(n,c,q) in CAP.items():
         t=T-T0[s]; a0,b0=CAPT[s]; al=fade(t,a0,b0,1.1,.9)
         if al>0:
-            g=(t-a0)*.0022; X=112; y=y*(1-(.20+.26*float(1-sst(.55,.85,np.median(y[int(H*.76):int(H*.92),:int(W*.3)]))))*al*capshade(H,W)); y=over(y,L(n.upper(),CZ,52,.12+g,X,664,'l'),al*.97,shadow=.5); y=over(y,L(c.upper()+'     '+q,JO,23,.17+g*.6,X+2,707,'l'),al*.86,shadow=.5); w=0; b=np.zeros((H,W),'f4'); w=(66*ss((t-a0)/1.4))*k; cv2.rectangle(b,(int((X+2)*k),int(598*k)),(int((X+2)*k+w),int(598*k+max(1,1.8*k))),1.,-1); y=over(y,b,al*.8,shadow=.4)
+            g=(t-a0)*.0022; X=112; y=y*(1-(.20+.26*float(1-sst(.55,.85,np.median(y[int(H*.76):int(H*.92),:int(W*.3)]))))*al*capshade(H,W)); m1=L(n.upper(),CZ,52,.12+g,X,664,'l'); m2=L(c.upper()+'     '+q,JO,23,.17+g*.6,X+2,707,'l'); ha=1-np.exp(-blur(m1+m2*1.3,26*k)*2.6)+.55*(1-np.exp(-blur(m1+m2*1.2,7*k)*2.2)); y=y*(1-.52*al*np.clip(ha,0,1.25)[...,None]); y=over(y,m1,al*.98,shadow=.5); y=over(y,m2,al*.92,shadow=.5); w=0; b=np.zeros((H,W),'f4'); w=(66*ss((t-a0)/1.4))*k; cv2.rectangle(b,(int((X+2)*k),int(598*k)),(int((X+2)*k+w),int(598*k+max(1,1.8*k))),1.,-1); y=over(y,b,al*.8,shadow=.4)
     t=T-HT; al=fade(t,15.6,21.6,1.7,1.3)
     if al>0: y=over(y,L('The most beautiful place in the universe',CI,46,.016+.002*(t-15.6),1335,392),al*.95); y=over(y,L('is the one we already share.',CI,46,.016+.002*(t-15.6),1335,452),fade(t,17.0,21.6,1.5,1.3)*.95)
     al=fade(t,22.6,27.4,1.4,1.2)
