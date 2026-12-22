@@ -202,7 +202,7 @@ def titles(y,T):
     if al>0:
         m1=L('The most beautiful place in the universe',CI,50,.018+.002*(t-10.6),610,556); m2=L('is the one we already share.',CI,50,.018+.002*(t-10.6),610,622); ha=1-np.exp(-blur(m1*al+m2*a2,34*k)*3.2); y=y*(1-.62*np.clip(ha,0,1)[...,None]); y=over(y,m1,al*.97,shadow=.5); y=over(y,m2,a2*.97,shadow=.5)
     al=fade(t,22.6,27.4,1.4,1.2)
-    if al>0: y=over(y,L('ONE  DAY  ON  EARTH',CZ,50,.18+.004*(t-22.6),1335,424),al)
+    if al>0: y=over(y,L('ONE  DAY  ON  EARTH',CZ,47,.17+.004*(t-22.6),1480,412),al)
     return y
 def segs(T):
     """-> (shot, t, next, tn, p, kind)"""
