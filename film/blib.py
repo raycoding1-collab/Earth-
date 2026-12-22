@@ -137,3 +137,13 @@ def water(name,colfn,rip,extent,z,cen=(0,0),rough=.04,strength=1.,body=1.):
         b=n('ShaderNodeBump',{'Height':h,'Distance':1.,'Strength':fade}); fr=n('ShaderNodeFresnel',{'IOR':1.333,'Normal':b.outputs[0]})
         return n('ShaderNodeMixShader',{0:fr.outputs[0],1:n('ShaderNodeBsdfDiffuse',{0:colfn(n,P)}),2:n('ShaderNodeBsdfGlossy',{'Roughness':rough,'Normal':b.outputs[0]})})
     e=extent; o=mesh(name,[(cen[0]-e,cen[1]-e,z),(cen[0]+e,cen[1]-e,z),(cen[0]+e,cen[1]+e,z),(cen[0]-e,cen[1]+e,z)],[[0,1,2,3]],None,mat(name,f)); return o
+
+def rocksnow(P_scale=1.,bump=1.,snowcol=(.87,.895,.94),rock_var=((.45,.45,.47),(1.7,1.6,1.45)),tex=True):
+    """Col.rgb = bare ground, Col.a = snow potential; the snow line itself is resolved per pixel in 3D noise"""
+    def m(n):
+        a=n('ShaderNodeVertexColor',layer_name='Col'); P=n('ShaderNodeNewGeometry').outputs['Position']; P=n.vm('SCALE',P,scale=P_scale); q=n.vm('MULTIPLY',P,(1,1,1.8)); h=n.noise(q,.022,10,.64); g=n.noise(q,.13,6,.72); e=n.noise(P,.055,8,.70)
+        s=n('ShaderNodeMapRange',{0:n.m('MULTIPLY_ADD',n.m('SUBTRACT',e,.5),1.7,a.outputs[1]),1:.40,2:.60},interpolation_type='SMOOTHSTEP').outputs[0]; inv=n.m('SUBTRACT',1.,s)
+        r=n.mix(1.,a.outputs[0],n.ramp(g,[(.30,rock_var[0]),(.5,(1,1,1)),(.70,rock_var[1])]),'MULTIPLY'); c=n.mix(s,r,snowcol)
+        hh=n.m('MULTIPLY_ADD',g,.22,h); bp=n('ShaderNodeBump',{'Height':hh,'Distance':n.m('MULTIPLY',n.m('MULTIPLY_ADD',inv,34.,7.),bump/P_scale),'Strength':.9})
+        return bsdf(n,c,n.m('MULTIPLY_ADD',s,-.3,.92),bp.outputs[0],.25)
+    return m

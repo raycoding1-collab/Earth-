@@ -1,0 +1,55 @@
+name: render
+on:
+  push:
+    paths: ['render/queue.json']
+permissions: {contents: read, actions: read}
+env: {BLENDER: blender-5.2.6-linux-x64, SHA: cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e}
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs: {matrix: '${{ steps.p.outputs.matrix }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: pip install -q numpy && python3 film/plan.py >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: c
+        with: {path: ~/blender, key: blender-5.2.6-v1}
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          cd "$RUNNER_TEMP"; ok=0
+          for base in https://download.blender.org/release https://mirror.clarkson.edu/blender/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://download.blender.org/release; do
+            curl -sSfL --retry 2 -o b.tar.xz "$base/Blender5.2/$BLENDER.tar.xz" && echo "$SHA  b.tar.xz" | sha256sum -c - && { ok=1; break; } || sleep 5
+          done
+          [ $ok = 1 ]; mkdir -p ~/blender; tar -xJf b.tar.xz -C ~/blender --strip-components=1
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: '${{ fromJson(needs.plan.outputs.matrix) }}'
+    name: '${{ matrix.id }}'
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.e == 'cy'
+        uses: actions/cache/restore@v4
+        with: {path: ~/blender, key: blender-5.2.6-v1, fail-on-cache-miss: true}
+      - run: |
+          (pip install -q numpy scipy numba opencv-python-headless OpenEXR) & 
+          if [ '${{ matrix.e }}' = cy ]; then sudo apt-get update -qq; sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 >/dev/null; fi
+          wait; lscpu | grep 'Model name'
+      - name: render
+        run: |
+          cd film; O=$PWD/../out; mkdir -p $O; S='${{ matrix.shot }}'; A='${{ matrix.a }}'; B='${{ matrix.b }}'
+          if [ '${{ matrix.e }}' = nb ]; then python3 render_nb.py $S $A $B $O; else
+            python3 prep.py $S; mkdir -p $O/$S
+            python3 post.py $S $O --watch > post.log 2>&1 & P=$!
+            ~/blender/blender -b -P render.py -- $S $A $B 1 1.0 0 $O 2>&1 | grep -E 'FRAME|BUILD|Error|Traceback|line'
+            touch $O/$S/DONE; wait $P; tail -2 post.log; rm $O/$S/DONE
+          fi
+          n=$(ls $O/$S/*.exr | wc -l); echo "frames $n"; du -sh $O; [ $n = $((B-A+1)) ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'fr-${{ matrix.id }}-v${{ matrix.v }}', path: out/, compression-level: 0, retention-days: 7}

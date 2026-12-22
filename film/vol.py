@@ -30,7 +30,7 @@ def dens(kind,t,x,y,z,P,time,hi):
 @njit(parallel=True,fastmath=True)
 def march(kind,t,cam,R,tanx,tany,Z,sun,sc,am,ab,sh,shp,P,sig,steps,Ld,far,haze,sky,time,seed,g):
     """returns (H,W,4): inscatter rgb + transmittance. sh: terrain shadow-height map, shp=(ext,res)"""
-    H,W=Z.shape;out=np.empty((H,W,4),F);z0=P[0];ztop=P[1]+(P[6]*1.3 if kind==0 else 0.);SW=sky.shape[1];SH=sky.shape[0]
+    H,W=Z.shape;out=np.empty((H,W,4),F);z0=P[0];ztop=P[1]+(P[6]*2.6 if kind==0 else 0.);SW=sky.shape[1];SH=sky.shape[0]
     for j in prange(H):
         for i in range(W):
             a=((i+.5)/W*2-1)*tanx;b=(1-(j+.5)/H*2)*tany;n=1/math.sqrt(a*a+b*b+1)
@@ -46,11 +46,13 @@ def march(kind,t,cam,R,tanx,tany,Z,sun,sc,am,ab,sh,shp,P,sig,steps,Ld,far,haze,s
                 mu=dx*sun[0]+dy*sun[1]+dz*sun[2];p0=.75*hg(mu,g)+.25*hg(mu,-.25);p1=.7*hg(mu,g*.55)+.3*hg(mu,-.1);p2=.0796
                 ig=52.9829189*((.06711056*(i+5.588238*seed)+.00583715*(j+5.588238*seed))%1.);ig=ig%1.
                 span=t1-t0;tp=t0;ss=0.;az=(math.atan2(dy,dx)/math.pi+1)*.5*SW;hz=SH*.5-SH*.006
-                u=0.
-                for k in range(steps):
-                    u=(k+ig)/steps;tt=t0+span*(.35*u+.65*u*u) ;ds=span*(.35+1.3*u)/steps
-                    x=cam[0]+dx*tt;y=cam[1]+dy*tt;z=cam[2]+dz*tt;d=dens(kind,t,x,y,z,P,time,True)
-                    if d<=.002: continue
+                tt=t0;k=0;rel=.62/steps;mn=span/(steps*5.)*0+P[2]*.003;empty=0
+                while tt<t1 and k<1400:
+                    ds=max(mn,(tt*rel))*(1. if empty<3 else 2.2);tj=tt+ds*ig
+                    x=cam[0]+dx*tj;y=cam[1]+dy*tj;z=cam[2]+dz*tj;d=dens(kind,t,x,y,z,P,time,True);tt+=ds;k+=1
+                    if tj>t1: break
+                    if d<=.002: empty+=1;continue
+                    empty=0
                     lit=1.
                     if shp[0]>0:
                         s=s2(sh,(x+shp[0]*.5)/shp[1],(shp[0]*.5-y)/shp[1]);lit=sst(-60.,90.,z-s)
@@ -60,7 +62,7 @@ def march(kind,t,cam,R,tanx,tany,Z,sun,sc,am,ab,sh,shp,P,sig,steps,Ld,far,haze,s
                         for q in range(6):
                             l1=Ld*((q+1)/6.)**2;lm=(lp+l1)*.5;tau+=dens(kind,t,x+sun[0]*lm,y+sun[1]*lm,z+sun[2]*lm,P,time,q<2)*(l1-lp);lp=l1
                     tau*=sig;L=(p0*math.exp(-tau)+.55*p1*math.exp(-tau*.35)+.32*p2*math.exp(-tau*.1))*lit*6.2832
-                    hh=min(1.,max(0.,(z-z0)/(P[1]-z0)));e=d*sig*ds;w=tr*(1-math.exp(-e));hf=math.exp(-tt*haze)
+                    hh=min(1.,max(0.,(z-z0)/(P[1]-z0)));e=d*sig*ds;w=tr*(1-math.exp(-e));hf=math.exp(-tj*haze)
                     for c in range(3):
                         sk=s2(sky[:,:,c],az,hz);ao=.25+.75*hh*hh;v=(sc[c]*L*.5+am[c]*ao*(1-.45*d)+ab[c]*(1-hh)*.5)*hf+sk*(1-hf)
                         if c==0:c0+=w*v
@@ -80,7 +82,7 @@ def upsample(lo,Zl,Z):
             x=(i+.5)*w/W-.5;ix=int(math.floor(x));fx=x-ix;s=0.;a=b=c=d=0.;zc=1/max(Z[j,i],1.)
             for v in range(-1,3):
                 for u in range(-1,3):
-                    q=min(max(iy+v,0),h-1);p=min(max(ix+u,0),w-1);k=math.exp(-((v-fy)**2+(u-fx)**2)*1.1)*(1e-5+math.exp(-abs(1/max(Zl[q,p],1.)-zc)/zc*14));s+=k;a+=k*lo[q,p,0];b+=k*lo[q,p,1];c+=k*lo[q,p,2];d+=k*lo[q,p,3]
+                    q=min(max(iy+v,0),h-1);p=min(max(ix+u,0),w-1);k=math.exp(-((v-fy)**2+(u-fx)**2)*.33)*(1e-5+math.exp(-abs(1/max(Zl[q,p],1.)-zc)/zc*14));s+=k;a+=k*lo[q,p,0];b+=k*lo[q,p,1];c+=k*lo[q,p,2];d+=k*lo[q,p,3]
             o[j,i,0]=a/s;o[j,i,1]=b/s;o[j,i,2]=c/s;o[j,i,3]=d/s
     return o
 @njit(parallel=True,fastmath=True)
